@@ -1,0 +1,28 @@
+# SmartBite Workspace
+.idea/
+*.iml
+*/target/
+*/build/
+*/.dart_tool/
+*/.flutter-plugins
+*/.flutter-plugins-dependencies
+
+# Local databases and runtime uploads (keep static catalog seed images)
+backend/data/*.db
+backend/data/*.db-shm
+backend/data/*.db-wal
+backend/data/uploads/products/
+backend/data/uploads/categories/
+database/*.db
+
+# Build artifacts & release signing secrets (NEVER commit private keys or passwords)
+apks/*.apk
+submission/*.apk
+*.jks
+*.keystore
+*.p12
+key.properties
+**/key.properties
+.signing/
+.env
+*.env.local

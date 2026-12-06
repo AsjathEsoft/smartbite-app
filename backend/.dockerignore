@@ -1,0 +1,8 @@
+target/
+.mvn/
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/uploads/products/
+data/uploads/categories/
+*.log
