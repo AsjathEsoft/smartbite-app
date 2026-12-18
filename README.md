@@ -71,3 +71,15 @@ The original implementation history is on [main](https://github.com/AsjathEsoft/
 | Removal of starter documentation | [dc80586](https://github.com/AsjathEsoft/smartbite-app/commit/dc8058696d376a7eb9736ffbc0cade345f88305d) |
 
 The offline behaviour above describes the implementation intent. Record the observed device results separately for first login, reconnection, account switching, image upload, duplicate checkout and delivery completion.
+
+## Future work
+
+These are proposals for a later version. They have no effect on the current release.
+
+| Priority | Proposed improvement | Acceptance criterion |
+| --- | --- | --- |
+| 1 | Show the last successful refresh time for cached orders | When the phone goes offline, each role can see when the displayed information was last refreshed. Reconnection updates the timestamp only after a successful request. |
+| 2 | Show pending favourite changes and allow retry | Toggle a product offline, restart the app and reconnect. Only the final choice should reach the correct customer account. Failed updates should remain visible. |
+| 3 | Notify users about order progress | After a status change, only the relevant customer or assigned rider receives a notification. Opening it shows the matching order. |
+
+Proposed changes should be reviewed in develop before promotion to main. Never automatically submit an order or mark cash collected on reconnection.
