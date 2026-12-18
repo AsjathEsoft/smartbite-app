@@ -118,16 +118,45 @@ Future<File?> _loadCachedNetworkImage(String imageUrl) async {
   return null;
 }
 
+class CategoryThumbnail extends StatelessWidget {
+  const CategoryThumbnail({
+    super.key,
+    required this.categoryName,
+    required this.imageUrl,
+    required this.size,
+    this.borderRadius = 10,
+  });
+
+  final String categoryName;
+  final String imageUrl;
+  final double size;
+  final double borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    return FoodImage(
+      productName: categoryName,
+      imageUrl: imageUrl,
+      width: size,
+      height: size,
+      borderRadius: borderRadius,
+      isCategory: true,
+    );
+  }
+}
+
 class FoodImage extends StatefulWidget {
   const FoodImage({
     super.key,
     required this.productName,
     required this.imageUrl,
+    this.isCategory = false,
     this.width = 92,
     this.height = 78,
     this.borderRadius = 12,
   });
 
+  final bool isCategory;
   final String productName;
   final String imageUrl;
   final double width;
@@ -230,46 +259,49 @@ class _FoodImageState extends State<FoodImage> {
   @override
   Widget build(BuildContext context) {
     final iconFallback = Container(
-      width: widget.size,
-      height: widget.size,
+      width: widget.width,
+      height: widget.height,
       decoration: BoxDecoration(
         color: CustomerTheme.softPeach,
         borderRadius: BorderRadius.circular(widget.borderRadius),
       ),
       child: Icon(
-        CategoryIconHelper.iconFor(widget.categoryName),
-        size: widget.size * 0.65,
+        CategoryIconHelper.iconFor(widget.productName),
+        size: widget.isCategory ? widget.height * 0.65 : 32.0,
         color: CustomerTheme.primaryOrange,
       ),
     );
 
     final targetUrl = widget.imageUrl.trim();
-    if (targetUrl.isEmpty) {
-      return iconFallback;
-    }
+    final asset = widget.isCategory ? null : FoodImage.assetForProduct(widget.productName);
+    final fallback = asset == null
+        ? iconFallback
+        : Image.asset(asset, fit: BoxFit.cover, errorBuilder: (_, _, _) => iconFallback);
 
     Widget imageWidget;
-    if (_cachedFile != null && _loadedUrl == targetUrl) {
+    if (targetUrl.isEmpty) {
+      imageWidget = fallback;
+    } else if (_cachedFile != null && _loadedUrl == targetUrl) {
       imageWidget = Image.file(
         _cachedFile!,
         fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => iconFallback,
+        errorBuilder: (_, _, _) => fallback,
       );
     } else {
       imageWidget = Image.network(
         targetUrl,
         fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => iconFallback,
+        errorBuilder: (_, _, _) => fallback,
         loadingBuilder: (context, child, progress) =>
-            progress == null ? child : iconFallback,
+            progress == null ? child : fallback,
       );
     }
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(widget.borderRadius),
       child: SizedBox(
-        width: widget.size,
-        height: widget.size,
+        width: widget.width,
+        height: widget.height,
         child: imageWidget,
       ),
     );
