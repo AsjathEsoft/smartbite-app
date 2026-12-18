@@ -91,7 +91,9 @@ class DeliveryApiClient {
       } else if (method == 'POST') {
         res = await http
             .post(uri, headers: headers, body: encoded)
-            .timeout(_timeout);
+            .timeout(uri.path.endsWith('/auth/login')
+                  ? const Duration(seconds: 100)
+                  : _timeout);
       } else {
         res = await http
             .put(uri, headers: headers, body: encoded)
