@@ -16,13 +16,10 @@ backend/data/uploads/categories/
 database/*.db
 
 # Build artifacts & release signing secrets (NEVER commit private keys or passwords)
-apks/*.apk
-submission/*.apk
 *.jks
 *.keystore
 *.p12
 key.properties
-**/key.properties
 .signing/
 .env
 *.env.local
@@ -38,6 +35,5 @@ key.properties
 # Local release output and Android Studio metadata
 /submission-*/
 *.aab
-*.iml
 **/.gradle/
 **/.kotlin/
