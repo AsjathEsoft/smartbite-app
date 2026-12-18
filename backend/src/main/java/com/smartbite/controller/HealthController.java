@@ -44,6 +44,13 @@ public class HealthController {
             response.put("database", "postgresql-connected");
             return ResponseEntity.ok(response);
         } catch (DataAccessException ex) {
+            Throwable cause = ex.getMostSpecificCause();
+            String reason = String.valueOf(cause.getMessage()).toLowerCase();
+            String code = reason.contains("tenant") ? "check session pooler host"
+                    : reason.contains("password") ? "check database credentials"
+                    : reason.contains("timeout") ? "connection timeout"
+                    : cause.getClass().getSimpleName();
+            org.slf4j.LoggerFactory.getLogger(HealthController.class).warn("Database unavailable: {}", code);
             response.put("status", "DOWN");
             response.put("database", "postgresql-unavailable");
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(response);
