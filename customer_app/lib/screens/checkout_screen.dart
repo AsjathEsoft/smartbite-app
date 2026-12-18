@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../models/customer_models.dart';
 import '../providers/customer_data_provider.dart';
 import '../theme/app_theme.dart';
@@ -15,13 +16,11 @@ class CheckoutScreen extends StatefulWidget {
 class _CheckoutScreenState extends State<CheckoutScreen> {
   String? _selectedAddressId;
   final _noteCtrl = TextEditingController();
-  late final String _checkoutRequestId;
   bool _submitting = false;
 
   @override
   void initState() {
     super.initState();
-    _checkoutRequestId = 'chk_${DateTime.now().microsecondsSinceEpoch}';
     final addresses = context.read<CustomerDataProvider>().addresses;
     if (addresses.isNotEmpty) {
       final def = addresses.where((a) => a.isDefault).toList();
@@ -38,16 +37,46 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _placeOrder() async {
     if (_selectedAddressId == null || _selectedAddressId!.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please add and select a delivery address.')),
+        const SnackBar(
+          content: Text('Please add and select a delivery address.'),
+        ),
       );
       return;
     }
-    setState(() => _submitting = true);
     final data = context.read<CustomerDataProvider>();
+    var confirmedUpdatedPrice = false;
+    if (data.needsPriceConfirmation) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Product prices have changed'),
+          content: Text(
+            'Please review your updated total of '
+            '${LkrHelper.format(data.cartSubtotalCents + data.deliveryFeeCents)}. '
+            'Place the order at this total?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Not now'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Confirm total'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+      confirmedUpdatedPrice = true;
+    }
+    setState(() => _submitting = true);
+    final checkoutRequestId = await data.getOrCreateCheckoutRequestId();
     final created = await data.placeOrder(
       addressId: _selectedAddressId!,
-      checkoutRequestId: _checkoutRequestId,
+      checkoutRequestId: checkoutRequestId,
       instructions: _noteCtrl.text.trim(),
+      confirmPriceChanges: confirmedUpdatedPrice,
     );
     if (!mounted) return;
     setState(() => _submitting = false);
@@ -62,7 +91,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       Navigator.of(context).pop(true);
     } else if (data.error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(data.error!), backgroundColor: CustomerTheme.errorRed),
+        SnackBar(
+          content: Text(data.error!),
+          backgroundColor: CustomerTheme.errorRed,
+        ),
       );
     }
   }
@@ -122,7 +154,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   value: a.id,
                   groupValue: _selectedAddressId,
                   onChanged: (v) => setState(() => _selectedAddressId = v),
-                  title: Text(a.recipientName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  title: Text(
+                    a.recipientName,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   subtitle: Text('${a.formatted} • ${a.contactNumber}'),
                 ),
               ),
@@ -134,11 +169,26 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           const SizedBox(height: 6),
           const Card(
             child: ListTile(
-              leading: Icon(Icons.payments_outlined, color: CustomerTheme.successGreen),
+              leading: Icon(
+                Icons.payments_outlined,
+                color: CustomerTheme.successGreen,
+              ),
               title: Text('Cash on Delivery (COD)'),
-              subtitle: Text('Pay in LKR when your rider arrives at your door.'),
+              subtitle: Text(
+                'Pay in LKR when your rider arrives at your door.',
+              ),
             ),
           ),
+          if (data.needsPriceConfirmation)
+            const Card(
+              color: Color(0xFFFFF4E5),
+              child: Padding(
+                padding: EdgeInsets.all(12),
+                child: Text(
+                  'Product prices have changed. Review the updated total before placing your order.',
+                ),
+              ),
+            ),
           const SizedBox(height: 14),
           TextField(
             controller: _noteCtrl,
@@ -155,7 +205,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [const Text('Items Subtotal'), Text(LkrHelper.format(subtotal))],
+                    children: [
+                      const Text('Items Subtotal'),
+                      Text(LkrHelper.format(subtotal)),
+                    ],
                   ),
                   if (savings > 0) ...[
                     const SizedBox(height: 4),
@@ -182,13 +235,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   const SizedBox(height: 4),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [const Text('Delivery Fee'), Text(LkrHelper.format(fee))],
+                    children: [
+                      const Text('Delivery Fee'),
+                      Text(LkrHelper.format(fee)),
+                    ],
                   ),
                   const Divider(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Total Payable', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const Text(
+                        'Total Payable',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
                       Text(
                         LkrHelper.format(total),
                         style: const TextStyle(
@@ -218,9 +277,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ? const SizedBox(
                     height: 20,
                     width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
                   )
-                : Text('Place Order • ${LkrHelper.format(total)}'),
+                : Text(
+                    data.needsPriceConfirmation
+                        ? 'Review Updated Total • ${LkrHelper.format(total)}'
+                        : 'Place Order • ${LkrHelper.format(total)}',
+                  ),
           ),
         ),
       ),

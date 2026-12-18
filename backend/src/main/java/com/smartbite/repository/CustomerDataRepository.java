@@ -101,7 +101,7 @@ public class CustomerDataRepository {
 
     public void addFavourite(String id, String customerId, String productId, String now) {
         jdbc.update(
-                "INSERT OR IGNORE INTO favourites (id, customer_id, product_id, created_at) VALUES (?, ?, ?, ?)",
+                "INSERT INTO favourites (id, customer_id, product_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (customer_id, product_id) DO NOTHING",
                 id, customerId, productId, now
         );
     }

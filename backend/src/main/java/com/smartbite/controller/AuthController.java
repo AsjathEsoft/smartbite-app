@@ -75,7 +75,7 @@ public class AuthController {
         return profile(authentication);
     }
 
-    @PutMapping("/customer/profile")
+    @PutMapping({"/customer/profile", "/admin/profile"})
     public Map<String, Object> updateCustomerProfile(
             Authentication authentication,
             @Valid @RequestBody UpdateProfileRequest req

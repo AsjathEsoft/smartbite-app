@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:connectivity_plus/connectivity_plus.dart';
+
 import 'package:http/http.dart' as http;
+
 import 'api_config.dart';
 
 class ApiException implements Exception {
@@ -29,20 +30,15 @@ class DeliveryApiClient {
   Future<void> Function()? onUnauthorized;
   static const Duration _timeout = Duration(seconds: 15);
 
-  String? resolveImageUrl(String? imageRef) => ApiConfig.resolveImageUrl(imageRef);
-
-  Future<bool> _hasNetwork() async {
-    try {
-      final conn = await Connectivity().checkConnectivity();
-      return conn.any((c) => c != ConnectivityResult.none);
-    } catch (_) {
-      return true;
-    }
-  }
+  String? resolveImageUrl(String? imageRef) =>
+      ApiConfig.resolveImageUrl(imageRef);
 
   Future<Map<String, dynamic>> get(String path) => _send('GET', path);
-  Future<Map<String, dynamic>> post(String path, {Map<String, dynamic>? body, bool auth = true}) =>
-      _send('POST', path, body: body, auth: auth);
+  Future<Map<String, dynamic>> post(
+    String path, {
+    Map<String, dynamic>? body,
+    bool auth = true,
+  }) => _send('POST', path, body: body, auth: auth);
   Future<Map<String, dynamic>> put(String path, {Map<String, dynamic>? body}) =>
       _send('PUT', path, body: body);
 
@@ -52,9 +48,9 @@ class DeliveryApiClient {
     Map<String, dynamic>? body,
     bool auth = true,
   }) async {
-    if (!await _hasNetwork()) {
+    if (!await ApiConfig.hasNetwork()) {
       throw ApiException(
-        'Network disconnected. Check your Wi-Fi or mobile connection.',
+        'You’re offline. Reconnect to continue.',
         statusCode: 0,
         errorType: 'NETWORK_DISCONNECTED',
         isConnectionError: true,
@@ -69,7 +65,7 @@ class DeliveryApiClient {
       }
     } on FormatException {
       throw ApiException(
-        'Invalid backend configuration. Check Server Connection Settings.',
+        'Service temporarily unavailable. Please try again later.',
         statusCode: 0,
         errorType: 'INVALID_CONFIG',
         isConnectionError: true,
@@ -93,34 +89,38 @@ class DeliveryApiClient {
       if (method == 'GET') {
         res = await http.get(uri, headers: headers).timeout(_timeout);
       } else if (method == 'POST') {
-        res = await http.post(uri, headers: headers, body: encoded).timeout(_timeout);
+        res = await http
+            .post(uri, headers: headers, body: encoded)
+            .timeout(_timeout);
       } else {
-        res = await http.put(uri, headers: headers, body: encoded).timeout(_timeout);
+        res = await http
+            .put(uri, headers: headers, body: encoded)
+            .timeout(_timeout);
       }
     } on TimeoutException {
       throw ApiException(
-        'Connection timed out. SmartBite server did not respond in time.',
+        'Service temporarily unavailable. Please try again.',
         statusCode: 0,
         errorType: 'TIMEOUT',
         isConnectionError: true,
       );
     } on SocketException {
       throw ApiException(
-        'SmartBite server is unreachable. Check your Wi-Fi and Server Connection Settings.',
+        'Could not connect right now. Please try again when your connection is available.',
         statusCode: 0,
         errorType: 'SERVER_UNREACHABLE',
         isConnectionError: true,
       );
     } on HandshakeException {
       throw ApiException(
-        'Secure connection failed. Verify the server URL and certificate.',
+        'Service temporarily unavailable. Please try again.',
         statusCode: 0,
         errorType: 'SERVER_UNREACHABLE',
         isConnectionError: true,
       );
     } on http.ClientException {
       throw ApiException(
-        'SmartBite server is unreachable. Check Server Connection Settings.',
+        'Could not connect right now. Please try again later.',
         statusCode: 0,
         errorType: 'SERVER_UNREACHABLE',
         isConnectionError: true,
@@ -134,7 +134,7 @@ class DeliveryApiClient {
         if (raw is Map<String, dynamic>) decoded = raw;
       } on FormatException {
         throw ApiException(
-          'Invalid backend configuration. Check Server Connection Settings.',
+          'Service temporarily unavailable. Please try again later.',
           statusCode: res.statusCode,
           errorType: 'INVALID_CONFIG',
           isConnectionError: true,
@@ -149,7 +149,7 @@ class DeliveryApiClient {
     }
     if (res.statusCode >= 500) {
       throw ApiException(
-        'SmartBite backend is temporarily unavailable (${res.statusCode}). Please retry.',
+        'Service temporarily unavailable. Please try again.',
         statusCode: res.statusCode,
         errorType: 'BACKEND_UNAVAILABLE',
         isConnectionError: true,

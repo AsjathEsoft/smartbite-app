@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../providers/customer_auth_provider.dart';
 import '../providers/customer_data_provider.dart';
 import '../theme/app_theme.dart';
@@ -48,9 +49,11 @@ class _MenuScreenState extends State<MenuScreen> {
     final query = _searchCtrl.text.trim().toLowerCase();
 
     final filtered = data.products.where((p) {
-      final matchesCat = _selectedCategoryId.isEmpty || p.categoryId == _selectedCategoryId;
+      final matchesCat =
+          _selectedCategoryId.isEmpty || p.categoryId == _selectedCategoryId;
       final matchesOffer = !_offersOnly || p.offerActive;
-      final matchesSearch = query.isEmpty ||
+      final matchesSearch =
+          query.isEmpty ||
           p.name.toLowerCase().contains(query) ||
           p.description.toLowerCase().contains(query) ||
           p.categoryName.toLowerCase().contains(query);
@@ -60,9 +63,11 @@ class _MenuScreenState extends State<MenuScreen> {
     return Column(
       children: [
         ConnectionStatusBanner(
-          isOffline: data.isOffline,
+          isOffline: data.isOffline || !data.isNetworkAvailable,
           isRefreshing: data.isRefreshing,
           lastRefreshedAt: data.lastRefreshedAt,
+          hasPendingSync: data.hasPendingChanges,
+          isNetworkAvailable: data.isNetworkAvailable,
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -129,8 +134,11 @@ class _MenuScreenState extends State<MenuScreen> {
                     label: Text(cat.name),
                     selected: _selectedCategoryId == cat.id,
                     selectedColor: CustomerTheme.softPeach,
-                    onSelected: (_) => setState(() =>
-                        _selectedCategoryId = _selectedCategoryId == cat.id ? '' : cat.id),
+                    onSelected: (_) => setState(
+                      () => _selectedCategoryId = _selectedCategoryId == cat.id
+                          ? ''
+                          : cat.id,
+                    ),
                   ),
                 ),
             ],
@@ -142,7 +150,8 @@ class _MenuScreenState extends State<MenuScreen> {
               ? const EmptyStateWidget(
                   icon: Icons.search_off_rounded,
                   title: 'No matching dishes',
-                  subtitle: 'Try clearing your search or picking another category.',
+                  subtitle:
+                      'Try clearing your search or picking another category.',
                 )
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
@@ -156,11 +165,16 @@ class _MenuScreenState extends State<MenuScreen> {
                       cartQuantity: data.quantityInCart(p.id),
                       onTap: () {
                         Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => ProductDetailScreen(product: p)),
+                          MaterialPageRoute(
+                            builder: (_) => ProductDetailScreen(product: p),
+                          ),
                         );
                       },
                       onToggleFavourite: () => data.toggleFavourite(p.id),
-                      onAdd: () => data.setCartQuantity(p, data.quantityInCart(p.id) + 1),
+                      onAdd: () => data.setCartQuantity(
+                        p,
+                        data.quantityInCart(p.id) + 1,
+                      ),
                     );
                   },
                 ),

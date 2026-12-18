@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/admin_auth_provider.dart';
-import '../services/api_config.dart';
 import '../theme/app_theme.dart';
-import '../widgets/server_settings_dialog.dart';
 
 class AdminLoginScreen extends StatefulWidget {
   const AdminLoginScreen({super.key});
@@ -124,19 +122,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                                             icon: const Icon(Icons.refresh, size: 16),
                                             label: const Text('Retry'),
                                           ),
-                                          TextButton.icon(
-                                            style: TextButton.styleFrom(
-                                              visualDensity: VisualDensity.compact,
-                                              padding: const EdgeInsets.symmetric(horizontal: 8),
-                                            ),
-                                            onPressed: () => showServerSettingsDialog(
-                                              context,
-                                              onSaveUrl: auth.updateServerUrl,
-                                              onResetDefault: auth.resetServerUrl,
-                                            ),
-                                            icon: const Icon(Icons.dns_outlined, size: 16),
-                                            label: const Text('Server Settings'),
-                                          ),
                                         ],
                                       ),
                                     ],
@@ -186,27 +171,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                                     ),
                             ),
                           ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Center(
-                    child: TextButton.icon(
-                      onPressed: auth.isBusy
-                          ? null
-                          : () => showServerSettingsDialog(
-                                context,
-                                onSaveUrl: auth.updateServerUrl,
-                                onResetDefault: auth.resetServerUrl,
-                              ),
-                      icon: const Icon(Icons.dns_outlined, size: 16, color: AdminTheme.adminAccent),
-                      label: Text(
-                        'Server Connection Settings (${ApiConfig.displayHost})',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: AdminTheme.adminAccent,
-                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),

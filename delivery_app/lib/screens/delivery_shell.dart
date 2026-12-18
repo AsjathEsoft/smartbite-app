@@ -1,6 +1,9 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../providers/delivery_auth_provider.dart';
 import '../providers/delivery_data_provider.dart';
 import '../theme/app_theme.dart';
 import 'active_delivery_screen.dart';
@@ -24,11 +27,14 @@ class _DeliveryShellState extends State<DeliveryShell> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<DeliveryDataProvider>().loadAll();
+      final auth = context.read<DeliveryAuthProvider>();
+      final data = context.read<DeliveryDataProvider>();
+      data.setDeliveryPersonId((auth.user?['id'] ?? '').toString());
+      data.loadAll();
     });
     _refreshTimer = Timer.periodic(const Duration(seconds: 20), (_) {
       if (mounted) {
-        context.read<DeliveryDataProvider>().loadAll();
+        context.read<DeliveryDataProvider>().loadAll(silent: true);
       }
     });
   }
@@ -42,7 +48,9 @@ class _DeliveryShellState extends State<DeliveryShell> {
   @override
   Widget build(BuildContext context) {
     final data = context.watch<DeliveryDataProvider>();
-    final pendingCount = data.assignments.where((a) => a.assignmentStatus == 'ASSIGNED').length;
+    final pendingCount = data.assignments
+        .where((a) => a.assignmentStatus == 'ASSIGNED')
+        .length;
 
     const screens = [
       DashboardScreen(),
@@ -58,14 +66,24 @@ class _DeliveryShellState extends State<DeliveryShell> {
         titleSpacing: 16,
         title: Row(
           children: [
-            Image.asset('assets/branding/smartbite_symbol_white.png', height: 28, fit: BoxFit.contain),
+            Image.asset(
+              'assets/branding/smartbite_symbol_white.png',
+              height: 28,
+              fit: BoxFit.contain,
+            ),
             const SizedBox(width: 10),
             const Text.rich(
               TextSpan(
                 style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
                 children: [
-                  TextSpan(text: 'Smart', style: TextStyle(color: Colors.white)),
-                  TextSpan(text: 'Bite', style: TextStyle(color: DeliveryTheme.primaryOrange)),
+                  TextSpan(
+                    text: 'Smart',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                  TextSpan(
+                    text: 'Bite',
+                    style: TextStyle(color: DeliveryTheme.primaryOrange),
+                  ),
                   TextSpan(
                     text: ' Delivery',
                     style: TextStyle(
@@ -98,7 +116,10 @@ class _DeliveryShellState extends State<DeliveryShell> {
           selectedIndex: _tab,
           onDestinationSelected: (i) => setState(() => _tab = i),
           destinations: [
-            const NavigationDestination(icon: Icon(Icons.grid_view_outlined), label: 'Dashboard'),
+            const NavigationDestination(
+              icon: Icon(Icons.grid_view_outlined),
+              label: 'Dashboard',
+            ),
             NavigationDestination(
               icon: Badge(
                 isLabelVisible: pendingCount > 0,
@@ -108,9 +129,18 @@ class _DeliveryShellState extends State<DeliveryShell> {
               ),
               label: 'Assigned',
             ),
-            const NavigationDestination(icon: Icon(Icons.delivery_dining_outlined), label: 'Active'),
-            const NavigationDestination(icon: Icon(Icons.history_rounded), label: 'History'),
-            const NavigationDestination(icon: Icon(Icons.person_outline_rounded), label: 'Profile'),
+            const NavigationDestination(
+              icon: Icon(Icons.delivery_dining_outlined),
+              label: 'Active',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.history_rounded),
+              label: 'History',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.person_outline_rounded),
+              label: 'Profile',
+            ),
           ],
         ),
       ),

@@ -31,14 +31,17 @@ public class CatalogService {
     private static final long MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
     private final CatalogRepository catalogRepository;
+    private final SupabaseStorageService storageService;
     private final Path uploadDir;
 
     public CatalogService(
             CatalogRepository catalogRepository,
+            SupabaseStorageService storageService,
             @Value("${app.upload.dir:./data/uploads}") String uploadDir,
             @Value("${app.upload.seed-dir:}") String seedUploadDir
     ) throws IOException {
         this.catalogRepository = catalogRepository;
+        this.storageService = storageService;
         this.uploadDir = Paths.get(uploadDir).toAbsolutePath().normalize();
         Files.createDirectories(this.uploadDir);
         Files.createDirectories(this.uploadDir.resolve("products"));
@@ -47,10 +50,6 @@ public class CatalogService {
         copyMissingSeedCatalogImages(seedUploadDir);
     }
 
-    /**
-     * Copies bundled catalog food/category photographs into the persistent upload volume
-     * only if missing, preserving any previously uploaded or replaced images across restarts.
-     */
     private void copyMissingSeedCatalogImages(String seedUploadDir) throws IOException {
         if (seedUploadDir == null || seedUploadDir.isBlank()) {
             return;
@@ -271,20 +270,18 @@ public class CatalogService {
         }
 
         boolean isCategory = "category".equalsIgnoreCase(type);
-        String folder = isCategory ? "categories" : "products";
         String prefix = isCategory ? "cat_" : "prod_";
         String safeName = prefix + UUID.randomUUID() + "." + ext;
-        Path folderPath = uploadDir.resolve(folder).normalize();
-        Path target = folderPath.resolve(safeName).normalize();
-        if (!target.startsWith(uploadDir)) {
-            throw ApiException.badRequest("Invalid image path.");
-        }
         try {
-            Files.createDirectories(folderPath);
-            Files.copy(file.getInputStream(), target);
-            return "/api/v1/uploads/" + folder + "/" + safeName;
+            String folder = isCategory ? "categories" : "products";
+            String contentType = switch (ext) {
+                case "png" -> "image/png";
+                case "webp" -> "image/webp";
+                default -> "image/jpeg";
+            };
+            return storageService.upload(folder + "/" + safeName, file.getBytes(), contentType);
         } catch (IOException ex) {
-            throw ApiException.badRequest("Failed to store uploaded image.");
+            throw ApiException.badRequest("Failed to read the uploaded image.");
         }
     }
 

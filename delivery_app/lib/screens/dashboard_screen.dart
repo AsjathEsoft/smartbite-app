@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../models/delivery_models.dart';
 import '../providers/delivery_auth_provider.dart';
 import '../providers/delivery_data_provider.dart';
@@ -12,7 +13,11 @@ class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
   String _initialsFor(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((s) => s.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return 'SB';
     if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
@@ -24,29 +29,42 @@ class DashboardScreen extends StatelessWidget {
     final data = context.watch<DeliveryDataProvider>();
     final dash = data.dashboard;
 
-    final driverName = (dash['driver_name'] ?? auth.user?['full_name'] ?? 'Rider').toString();
+    final driverName =
+        (dash['driver_name'] ?? auth.user?['full_name'] ?? 'Rider').toString();
     final isAvailable = dash['is_available'] == true;
     final pending = (dash['pending_assignments'] as num?)?.toInt() ?? 0;
     final active = (dash['active_deliveries'] as num?)?.toInt() ?? 0;
     final completed = (dash['completed_deliveries'] as num?)?.toInt() ?? 0;
-    final todayCompleted = (dash['todays_completed_deliveries'] as num?)?.toInt() ?? 0;
-    final cashToday = (dash['cash_collected_today_cents'] as num?)?.toInt() ?? 0;
-    final cashTotal = (dash['total_cash_collected_cents'] as num?)?.toInt() ?? 0;
+    final todayCompleted =
+        (dash['todays_completed_deliveries'] as num?)?.toInt() ?? 0;
+    final cashToday =
+        (dash['cash_collected_today_cents'] as num?)?.toInt() ?? 0;
+    final cashTotal =
+        (dash['total_cash_collected_cents'] as num?)?.toInt() ?? 0;
     final avgDeliveryRating = dash['average_delivery_rating'] as num?;
-    final deliveryReviewCount = (dash['delivery_review_count'] as num?)?.toInt() ?? 0;
-    final nextTask = data.assignments.isNotEmpty ? data.assignments.first : null;
+    final deliveryReviewCount =
+        (dash['delivery_review_count'] as num?)?.toInt() ?? 0;
+    final nextTask = data.assignments.isNotEmpty
+        ? data.assignments.first
+        : null;
 
     return RefreshIndicator(
       onRefresh: () => data.loadAll(),
       child: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
-          ConnectionStatusBanner(isOffline: data.isOffline),
+          ConnectionStatusBanner(
+            isOffline: data.isOffline || !data.isNetworkAvailable,
+            isNetworkAvailable: data.isNetworkAvailable,
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             child: Card(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 14,
+                ),
                 child: Row(
                   children: [
                     CircleAvatar(
@@ -78,7 +96,9 @@ class DashboardScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            isAvailable ? 'Available for new assignments' : 'Unavailable / Off Duty',
+                            isAvailable
+                                ? 'Available for new assignments'
+                                : 'Unavailable / Off Duty',
                             style: TextStyle(
                               fontSize: 12.5,
                               color: isAvailable
@@ -191,11 +211,16 @@ class DashboardScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
                 onTap: () {
                   Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const DeliveryFeedbackScreen()),
+                    MaterialPageRoute(
+                      builder: (_) => const DeliveryFeedbackScreen(),
+                    ),
                   );
                 },
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   child: Row(
                     children: [
                       Container(
@@ -226,7 +251,8 @@ class DashboardScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              deliveryReviewCount > 0 && avgDeliveryRating != null
+                              deliveryReviewCount > 0 &&
+                                      avgDeliveryRating != null
                                   ? '${avgDeliveryRating.toStringAsFixed(1)} ★ average • $deliveryReviewCount delivery ${deliveryReviewCount == 1 ? 'review' : 'reviews'}'
                                   : 'No ratings yet • View delivery reviews',
                               style: const TextStyle(
@@ -237,7 +263,10 @@ class DashboardScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const Icon(Icons.chevron_right_rounded, color: DeliveryTheme.darkGreen),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        color: DeliveryTheme.darkGreen,
+                      ),
                     ],
                   ),
                 ),
@@ -258,7 +287,10 @@ class DashboardScreen extends StatelessWidget {
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: DeliveryTheme.lightGreen,
                     borderRadius: BorderRadius.circular(12),
@@ -287,7 +319,11 @@ class DashboardScreen extends StatelessWidget {
                     ),
                     child: const Row(
                       children: [
-                        Icon(Icons.inbox_outlined, color: DeliveryTheme.secondaryText, size: 24),
+                        Icon(
+                          Icons.inbox_outlined,
+                          color: DeliveryTheme.secondaryText,
+                          size: 24,
+                        ),
                         SizedBox(width: 12),
                         Expanded(
                           child: Text(
@@ -310,7 +346,9 @@ class DashboardScreen extends StatelessWidget {
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => AssignmentDetailScreen(assignmentId: nextTask.id),
+                            builder: (_) => AssignmentDetailScreen(
+                              assignmentId: nextTask.id,
+                            ),
                           ),
                         );
                       },
@@ -319,7 +357,9 @@ class DashboardScreen extends StatelessWidget {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: DeliveryTheme.primaryGreen.withValues(alpha: 0.25),
+                            color: DeliveryTheme.primaryGreen.withValues(
+                              alpha: 0.25,
+                            ),
                           ),
                         ),
                         child: Row(
@@ -372,7 +412,10 @@ class DashboardScreen extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            const Icon(Icons.chevron_right_rounded, color: DeliveryTheme.darkGreen),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: DeliveryTheme.darkGreen,
+                            ),
                           ],
                         ),
                       ),

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/admin_models.dart';
 import '../providers/admin_data_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/smartbite_image.dart';
 
 class ProductFormScreen extends StatefulWidget {
   const ProductFormScreen({super.key, this.existing});
@@ -255,10 +256,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                         child: _pickedFile != null
                             ? Image.file(_pickedFile!, fit: BoxFit.cover)
                             : (!_removeExistingImage && existingUrl != null)
-                                ? Image.network(
-                                    existingUrl,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) => _emptyImagePlaceholder(),
+                                ? SmartBiteAdminImage(
+                                    imageUrl: existingUrl,
+                                    fallback: _emptyImagePlaceholder(),
                                   )
                                 : _emptyImagePlaceholder(),
                       ),

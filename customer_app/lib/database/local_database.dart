@@ -8,7 +8,7 @@ class CustomerLocalDatabase {
   CustomerLocalDatabase();
 
   static const String databaseName = 'smartbite_customer_local.db';
-  static const int databaseVersion = 2;
+  static const int databaseVersion = 3;
 
   Database? _database;
 
@@ -98,6 +98,16 @@ class CustomerLocalDatabase {
     ''');
 
     await db.execute('''
+      CREATE TABLE IF NOT EXISTS pending_favourite_changes (
+        customer_id TEXT NOT NULL,
+        product_id TEXT NOT NULL,
+        is_favourite INTEGER NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (customer_id, product_id)
+      )
+    ''');
+
+    await db.execute('''
       CREATE TABLE IF NOT EXISTS cached_orders (
         id TEXT PRIMARY KEY,
         customer_id TEXT NOT NULL,
@@ -124,7 +134,12 @@ class CustomerLocalDatabase {
     ''');
   }
 
-  Future<void> _addColumnIfMissing(Database db, String table, String column, String definition) async {
+  Future<void> _addColumnIfMissing(
+    Database db,
+    String table,
+    String column,
+    String definition,
+  ) async {
     final cols = await db.rawQuery('PRAGMA table_info($table)');
     final exists = cols.any((row) => row['name'] == column);
     if (!exists) {
@@ -132,39 +147,103 @@ class CustomerLocalDatabase {
     }
   }
 
-  Future<void> _upgradeTables(Database db, int oldVersion, int newVersion) async {
+  Future<void> _upgradeTables(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    if (oldVersion < 3) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS pending_favourite_changes (
+          customer_id TEXT NOT NULL,
+          product_id TEXT NOT NULL,
+          is_favourite INTEGER NOT NULL,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (customer_id, product_id)
+        )
+      ''');
+    }
     if (oldVersion < 2) {
       await _addColumnIfMissing(
-          db, 'cached_products', 'original_price_cents', 'INTEGER NOT NULL DEFAULT 0');
+        db,
+        'cached_products',
+        'original_price_cents',
+        'INTEGER NOT NULL DEFAULT 0',
+      );
       await _addColumnIfMissing(
-          db, 'cached_products', 'discount_enabled', 'INTEGER NOT NULL DEFAULT 0');
+        db,
+        'cached_products',
+        'discount_enabled',
+        'INTEGER NOT NULL DEFAULT 0',
+      );
       await _addColumnIfMissing(
-          db, 'cached_products', 'discount_percentage', 'INTEGER NOT NULL DEFAULT 0');
-      await _addColumnIfMissing(db, 'cached_products', 'offer_start_date', 'TEXT');
-      await _addColumnIfMissing(db, 'cached_products', 'offer_end_date', 'TEXT');
+        db,
+        'cached_products',
+        'discount_percentage',
+        'INTEGER NOT NULL DEFAULT 0',
+      );
       await _addColumnIfMissing(
-          db, 'cached_products', 'offer_active', 'INTEGER NOT NULL DEFAULT 0');
+        db,
+        'cached_products',
+        'offer_start_date',
+        'TEXT',
+      );
       await _addColumnIfMissing(
-          db, 'cached_products', 'discount_amount_cents', 'INTEGER NOT NULL DEFAULT 0');
+        db,
+        'cached_products',
+        'offer_end_date',
+        'TEXT',
+      );
       await _addColumnIfMissing(
-          db, 'cached_products', 'effective_price_cents', 'INTEGER NOT NULL DEFAULT 0');
+        db,
+        'cached_products',
+        'offer_active',
+        'INTEGER NOT NULL DEFAULT 0',
+      );
+      await _addColumnIfMissing(
+        db,
+        'cached_products',
+        'discount_amount_cents',
+        'INTEGER NOT NULL DEFAULT 0',
+      );
+      await _addColumnIfMissing(
+        db,
+        'cached_products',
+        'effective_price_cents',
+        'INTEGER NOT NULL DEFAULT 0',
+      );
       await db.execute(
-          'UPDATE cached_products SET original_price_cents = price_cents WHERE original_price_cents = 0');
+        'UPDATE cached_products SET original_price_cents = price_cents WHERE original_price_cents = 0',
+      );
       await db.execute(
-          'UPDATE cached_products SET effective_price_cents = price_cents WHERE effective_price_cents = 0');
+        'UPDATE cached_products SET effective_price_cents = price_cents WHERE effective_price_cents = 0',
+      );
 
       await _addColumnIfMissing(
-          db, 'local_cart_items', 'original_price_cents', 'INTEGER NOT NULL DEFAULT 0');
+        db,
+        'local_cart_items',
+        'original_price_cents',
+        'INTEGER NOT NULL DEFAULT 0',
+      );
       await _addColumnIfMissing(
-          db, 'local_cart_items', 'discount_percentage', 'INTEGER NOT NULL DEFAULT 0');
+        db,
+        'local_cart_items',
+        'discount_percentage',
+        'INTEGER NOT NULL DEFAULT 0',
+      );
       await db.execute(
-          'UPDATE local_cart_items SET original_price_cents = unit_price_cents WHERE original_price_cents = 0');
+        'UPDATE local_cart_items SET original_price_cents = unit_price_cents WHERE original_price_cents = 0',
+      );
     }
   }
 
   Future<int> insertRow(String table, Map<String, Object?> values) async {
     final db = await database;
-    return db.insert(table, values, conflictAlgorithm: ConflictAlgorithm.replace);
+    return db.insert(
+      table,
+      values,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   Future<List<Map<String, Object?>>> queryRows(
@@ -174,7 +253,12 @@ class CustomerLocalDatabase {
     String? orderBy,
   }) async {
     final db = await database;
-    return db.query(table, where: where, whereArgs: whereArgs, orderBy: orderBy);
+    return db.query(
+      table,
+      where: where,
+      whereArgs: whereArgs,
+      orderBy: orderBy,
+    );
   }
 
   Future<int> updateRows(
@@ -196,7 +280,9 @@ class CustomerLocalDatabase {
     return db.delete(table, where: where, whereArgs: whereArgs);
   }
 
-  Future<T> runInTransaction<T>(Future<T> Function(Transaction txn) action) async {
+  Future<T> runInTransaction<T>(
+    Future<T> Function(Transaction txn) action,
+  ) async {
     final db = await database;
     return db.transaction(action);
   }
@@ -208,6 +294,7 @@ class CustomerLocalDatabase {
       await txn.delete('cached_products');
       await txn.delete('local_cart_items');
       await txn.delete('cached_favourites');
+      await txn.delete('pending_favourite_changes');
       await txn.delete('cached_orders');
       await txn.delete('cache_meta');
     });

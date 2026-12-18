@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../models/customer_models.dart';
 import '../providers/customer_data_provider.dart';
 import '../theme/app_theme.dart';
@@ -16,7 +17,11 @@ class CustomerOrdersScreen extends StatelessWidget {
 
     return Column(
       children: [
-        ConnectionStatusBanner(isOffline: data.isOffline),
+        ConnectionStatusBanner(
+          isOffline: data.isOffline || !data.isNetworkAvailable,
+          isNetworkAvailable: data.isNetworkAvailable,
+          hasPendingSync: data.hasPendingChanges,
+        ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: () => data.loadOrders(),
@@ -38,9 +43,13 @@ class CustomerOrdersScreen extends StatelessWidget {
                       final o = orders[index];
                       final orderId = (o['id'] ?? '').toString();
                       final ref = (o['order_reference'] ?? orderId).toString();
-                      final status = (o['order_status'] ?? o['status'] ?? 'PENDING').toString();
-                      final payment = (o['payment_status'] ?? 'UNPAID').toString();
-                      final totalCents = (o['total_cents'] as num?)?.toInt() ?? 0;
+                      final status =
+                          (o['order_status'] ?? o['status'] ?? 'PENDING')
+                              .toString();
+                      final payment = (o['payment_status'] ?? 'UNPAID')
+                          .toString();
+                      final totalCents =
+                          (o['total_cents'] as num?)?.toInt() ?? 0;
 
                       return Card(
                         margin: const EdgeInsets.only(bottom: 10),
@@ -49,7 +58,12 @@ class CustomerOrdersScreen extends StatelessWidget {
                           title: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(ref, style: const TextStyle(fontWeight: FontWeight.bold)),
+                              Text(
+                                ref,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                               Text(
                                 status.replaceAll('_', ' '),
                                 style: const TextStyle(
@@ -62,13 +76,16 @@ class CustomerOrdersScreen extends StatelessWidget {
                           ),
                           subtitle: Padding(
                             padding: const EdgeInsets.only(top: 6),
-                            child: Text('${LkrHelper.format(totalCents)} • Payment: $payment'),
+                            child: Text(
+                              '${LkrHelper.format(totalCents)} • Payment: $payment',
+                            ),
                           ),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(
-                                builder: (_) => CustomerOrderDetailScreen(orderId: orderId),
+                                builder: (_) =>
+                                    CustomerOrderDetailScreen(orderId: orderId),
                               ),
                             );
                           },

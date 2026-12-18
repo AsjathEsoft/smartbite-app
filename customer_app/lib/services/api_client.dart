@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:connectivity_plus/connectivity_plus.dart';
+
 import 'package:http/http.dart' as http;
+
 import 'api_config.dart';
 
 class ApiException implements Exception {
@@ -28,29 +29,28 @@ class CustomerApiClient {
   CustomerApiClient({
     required Future<String?> Function() tokenProvider,
     required Future<void> Function() onUnauthorized,
-  })  : _tokenProvider = tokenProvider,
-        _onUnauthorized = onUnauthorized;
+  }) : _tokenProvider = tokenProvider,
+       _onUnauthorized = onUnauthorized;
 
   final Future<String?> Function() _tokenProvider;
   final Future<void> Function() _onUnauthorized;
   final http.Client _http = http.Client();
 
-  String resolveImageUrl(String? imageRef) => ApiConfig.resolveImageUrl(imageRef);
+  String resolveImageUrl(String? imageRef) =>
+      ApiConfig.resolveImageUrl(imageRef);
 
-  Future<bool> _hasNetwork() async {
-    try {
-      final conn = await Connectivity().checkConnectivity();
-      return conn.any((c) => c != ConnectivityResult.none);
-    } catch (_) {
-      return true;
-    }
-  }
-
-  Future<Map<String, dynamic>> get(String path, {Map<String, String>? queryParams}) {
+  Future<Map<String, dynamic>> get(
+    String path, {
+    Map<String, String>? queryParams,
+  }) {
     return _send('GET', path, queryParams: queryParams);
   }
 
-  Future<Map<String, dynamic>> post(String path, {Object? body, bool auth = true}) {
+  Future<Map<String, dynamic>> post(
+    String path, {
+    Object? body,
+    bool auth = true,
+  }) {
     return _send('POST', path, body: body, auth: auth);
   }
 
@@ -69,11 +69,11 @@ class CustomerApiClient {
     Map<String, String>? queryParams,
     bool auth = true,
   }) async {
-    if (!await _hasNetwork()) {
+    if (!await ApiConfig.hasNetwork()) {
       throw ApiException(
         0,
         'NETWORK',
-        'Network disconnected. Check your Wi-Fi or mobile connection.',
+        'You’re offline. Reconnect to continue.',
         isConnectionError: true,
       );
     }
@@ -85,13 +85,15 @@ class CustomerApiClient {
         throw const FormatException('Invalid URL');
       }
       uri = parsed.replace(
-        queryParameters: (queryParams == null || queryParams.isEmpty) ? null : queryParams,
+        queryParameters: (queryParams == null || queryParams.isEmpty)
+            ? null
+            : queryParams,
       );
     } on FormatException {
       throw ApiException(
         0,
         'INVALID_CONFIG',
-        'Invalid backend configuration. Check Server Connection Settings.',
+        'Service temporarily unavailable. Please try again later.',
         isConnectionError: true,
       );
     }
@@ -110,7 +112,9 @@ class CustomerApiClient {
       final encoded = body == null ? null : jsonEncode(body);
       switch (method) {
         case 'GET':
-          res = await _http.get(uri, headers: headers).timeout(const Duration(seconds: 15));
+          res = await _http
+              .get(uri, headers: headers)
+              .timeout(const Duration(seconds: 15));
           break;
         case 'POST':
           res = await _http
@@ -123,7 +127,9 @@ class CustomerApiClient {
               .timeout(const Duration(seconds: 15));
           break;
         case 'DELETE':
-          res = await _http.delete(uri, headers: headers).timeout(const Duration(seconds: 15));
+          res = await _http
+              .delete(uri, headers: headers)
+              .timeout(const Duration(seconds: 15));
           break;
         default:
           throw ApiException(500, 'METHOD_ERR', 'Unsupported HTTP method');
@@ -144,7 +150,7 @@ class CustomerApiClient {
         throw ApiException(
           res.statusCode,
           'BACKEND_UNAVAILABLE',
-          'SmartBite backend is temporarily unavailable (${res.statusCode}). Please retry.',
+          'Service temporarily unavailable. Please try again.',
           isConnectionError: true,
         );
       }
@@ -156,8 +162,8 @@ class CustomerApiClient {
       final msg = jsonMap['message'] != null
           ? jsonMap['message'].toString()
           : (err is Map && err['message'] != null
-              ? err['message'].toString()
-              : 'Request failed (${res.statusCode})');
+                ? err['message'].toString()
+                : 'Request failed (${res.statusCode})');
 
       throw ApiException(
         res.statusCode,
@@ -172,35 +178,35 @@ class CustomerApiClient {
       throw ApiException(
         0,
         'TIMEOUT',
-        'Connection timed out. SmartBite server took too long to respond.',
+        'Service temporarily unavailable. Please try again.',
         isConnectionError: true,
       );
     } on SocketException {
       throw ApiException(
         0,
         'NETWORK',
-        'SmartBite server is unreachable. Check your Wi-Fi and Server Connection Settings.',
+        'Could not connect right now. Please try again when your connection is available.',
         isConnectionError: true,
       );
     } on HandshakeException {
       throw ApiException(
         0,
         'NETWORK',
-        'Secure connection failed. Verify the server URL and certificate.',
+        'Service temporarily unavailable. Please try again.',
         isConnectionError: true,
       );
     } on http.ClientException {
       throw ApiException(
         0,
         'NETWORK',
-        'SmartBite server is unreachable. Check Server Connection Settings.',
+        'Could not connect right now. Please try again later.',
         isConnectionError: true,
       );
     } on FormatException {
       throw ApiException(
         0,
         'INVALID_CONFIG',
-        'Invalid backend configuration. Check Server Connection Settings.',
+        'Service temporarily unavailable. Please try again later.',
         isConnectionError: true,
       );
     }

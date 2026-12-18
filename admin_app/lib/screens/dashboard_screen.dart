@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../models/admin_models.dart';
 import '../providers/admin_data_provider.dart';
 import '../theme/app_theme.dart';
@@ -19,7 +20,11 @@ class DashboardScreen extends StatelessWidget {
       return const Center(child: CircularProgressIndicator());
     }
 
-    final totalRev = (r['total_collected_revenue_cents'] ?? d['total_collected_revenue_cents'] ?? 0) as num;
+    final totalRev =
+        (r['total_collected_revenue_cents'] ??
+                d['total_collected_revenue_cents'] ??
+                0)
+            as num;
     final dailyRev = (r['daily_collected_revenue_cents'] ?? 0) as num;
     final monthlyRev = (r['monthly_collected_revenue_cents'] ?? 0) as num;
     final driverSummary = (r['delivery_person_summary'] as List?) ?? const [];
@@ -29,6 +34,21 @@ class DashboardScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (data.isOffline)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AdminTheme.softPeach,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                data.isNetworkAvailable
+                    ? 'Service temporarily unavailable. Showing saved information.'
+                    : 'You’re offline. Showing saved information.',
+                style: const TextStyle(color: AdminTheme.adminAccent),
+              ),
+            ),
           if (data.error != null)
             Container(
               margin: const EdgeInsets.only(bottom: 12),
@@ -37,7 +57,10 @@ class DashboardScreen extends StatelessWidget {
                 color: AdminTheme.errorRed.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Text(data.error!, style: const TextStyle(color: AdminTheme.errorRed)),
+              child: Text(
+                data.error!,
+                style: const TextStyle(color: AdminTheme.errorRed),
+              ),
             ),
           _RevenueSummaryCard(
             totalCents: totalRev.toInt(),
@@ -56,7 +79,8 @@ class DashboardScreen extends StatelessWidget {
               _AdminStatCard(
                 title: 'Total Orders',
                 value: '${r['total_orders'] ?? d['total_orders'] ?? 0}',
-                subtitle: 'Paid: ${r['paid_orders'] ?? 0} • Unpaid: ${r['unpaid_orders'] ?? 0}',
+                subtitle:
+                    'Paid: ${r['paid_orders'] ?? 0} • Unpaid: ${r['unpaid_orders'] ?? 0}',
                 icon: Icons.assignment_outlined,
                 iconBg: const Color(0xFFEEF4FF),
                 iconColor: AdminTheme.adminAccent,
@@ -71,16 +95,20 @@ class DashboardScreen extends StatelessWidget {
               ),
               _AdminStatCard(
                 title: 'Active Deliveries',
-                value: '${r['active_deliveries'] ?? d['active_deliveries'] ?? 0}',
-                subtitle: 'Completed: ${r['completed_orders'] ?? d['completed_orders'] ?? 0}',
+                value:
+                    '${r['active_deliveries'] ?? d['active_deliveries'] ?? 0}',
+                subtitle:
+                    'Completed: ${r['completed_orders'] ?? d['completed_orders'] ?? 0}',
                 icon: Icons.delivery_dining_outlined,
                 iconBg: const Color(0xFFF3EEFF),
                 iconColor: AdminTheme.indigoAccent,
               ),
               _AdminStatCard(
                 title: 'Cancelled / Rejected',
-                value: '${((r['cancelled_orders'] ?? 0) as num).toInt() + ((r['rejected_orders'] ?? 0) as num).toInt()}',
-                subtitle: 'Canc: ${r['cancelled_orders'] ?? 0} • Rej: ${r['rejected_orders'] ?? 0}',
+                value:
+                    '${((r['cancelled_orders'] ?? 0) as num).toInt() + ((r['rejected_orders'] ?? 0) as num).toInt()}',
+                subtitle:
+                    'Canc: ${r['cancelled_orders'] ?? 0} • Rej: ${r['rejected_orders'] ?? 0}',
                 icon: Icons.cancel_outlined,
                 iconBg: const Color(0xFFFEECEB),
                 iconColor: AdminTheme.errorRed,
@@ -95,8 +123,10 @@ class DashboardScreen extends StatelessWidget {
               ),
               _AdminStatCard(
                 title: 'Customers & Riders',
-                value: '${d['total_customers'] ?? 0} / ${d['total_delivery_persons'] ?? 0}',
-                subtitle: '${d['available_delivery_persons'] ?? 0} riders available',
+                value:
+                    '${d['total_customers'] ?? 0} / ${d['total_delivery_persons'] ?? 0}',
+                subtitle:
+                    '${d['available_delivery_persons'] ?? 0} riders available',
                 icon: Icons.people_outline,
                 iconBg: AdminTheme.softGreen,
                 iconColor: AdminTheme.successGreen,
@@ -122,7 +152,10 @@ class DashboardScreen extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Card(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     child: Row(
                       children: [
                         Container(
@@ -165,13 +198,19 @@ class DashboardScreen extends StatelessWidget {
                               Builder(
                                 builder: (_) {
                                   final count =
-                                      (drv['delivery_review_count'] as num?)?.toInt() ?? 0;
-                                  final avg = drv['average_delivery_rating'] as num?;
+                                      (drv['delivery_review_count'] as num?)
+                                          ?.toInt() ??
+                                      0;
+                                  final avg =
+                                      drv['average_delivery_rating'] as num?;
                                   if (count > 0 && avg != null) {
                                     return Row(
                                       children: [
-                                        const Icon(Icons.star_rounded,
-                                            size: 14, color: AdminTheme.primaryOrange),
+                                        const Icon(
+                                          Icons.star_rounded,
+                                          size: 14,
+                                          color: AdminTheme.primaryOrange,
+                                        ),
                                         const SizedBox(width: 3),
                                         Text(
                                           '${avg.toStringAsFixed(1)} ($count ${count == 1 ? 'review' : 'reviews'})',
@@ -198,13 +237,19 @@ class DashboardScreen extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
                             color: AdminTheme.softGreen,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            LkrHelper.format(((drv['cash_collected_cents'] ?? 0) as num).toInt()),
+                            LkrHelper.format(
+                              ((drv['cash_collected_cents'] ?? 0) as num)
+                                  .toInt(),
+                            ),
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 13,
@@ -253,11 +298,16 @@ class DashboardScreen extends StatelessWidget {
                       if (oid.isNotEmpty) {
                         Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: oid)),
+                          MaterialPageRoute(
+                            builder: (_) => OrderDetailScreen(orderId: oid),
+                          ),
                         );
                       }
                     },
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
                     leading: Container(
                       width: 44,
                       height: 44,
@@ -281,12 +331,18 @@ class DashboardScreen extends StatelessWidget {
                             '${rev['order_reference'] ?? ''} • ${rev['customer_name'] ?? ''}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                            ),
                           ),
                         ),
                         if (rev['delivery_rating'] != null)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: AdminTheme.softGreen,
                               borderRadius: BorderRadius.circular(8),
@@ -308,7 +364,10 @@ class DashboardScreen extends StatelessWidget {
                           : '${rev['comment']}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: AdminTheme.secondaryText),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AdminTheme.secondaryText,
+                      ),
                     ),
                   ),
                 ),
@@ -391,7 +450,10 @@ class _RevenueSummaryCard extends StatelessWidget {
                         children: [
                           const Text(
                             'Total Collected Revenue (Paid)',
-                            style: TextStyle(color: Colors.white70, fontSize: 13),
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 13,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Text(
@@ -410,14 +472,21 @@ class _RevenueSummaryCard extends StatelessWidget {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    const Icon(Icons.calendar_today_outlined, size: 14, color: Colors.white70),
+                    const Icon(
+                      Icons.calendar_today_outlined,
+                      size: 14,
+                      color: Colors.white70,
+                    ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         'Today: ${LkrHelper.format(dailyCents)}   |   This Month: ${LkrHelper.format(monthlyCents)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white70, fontSize: 12),
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ],
@@ -495,7 +564,10 @@ class _AdminStatCard extends StatelessWidget {
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, color: AdminTheme.secondaryText),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AdminTheme.secondaryText,
+                    ),
                   ),
                 ],
               ),

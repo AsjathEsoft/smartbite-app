@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
 import '../services/api_client.dart';
 import '../services/api_config.dart';
 
@@ -36,30 +39,152 @@ class CustomerAuthProvider extends ChangeNotifier {
   Future<void> _clearSessionOnly() async {
     await _storage.delete(key: _tokenKey);
     await _storage.delete(key: _userKey);
+    _retryProfile?.cancel();
+    _profilePending = false;
     _user = null;
   }
 
   Future<void> restoreSession() async {
     _initializing = true;
     notifyListeners();
-    await ApiConfig.loadSavedUrl();
-    final token = await _storage.read(key: _tokenKey);
-    final rawUser = await _storage.read(key: _userKey);
-    if (token != null && token.isNotEmpty && rawUser != null) {
-      try {
-        // Restore local user immediately for offline mode, then refresh from server if online.
-        _user = (jsonDecode(rawUser) as Map).cast<String, dynamic>();
-        final res = await _api.get('/customer/profile');
-        _user = (res['data'] as Map).cast<String, dynamic>();
-        await _storage.write(key: _userKey, value: jsonEncode(_user));
-      } on ApiException catch (e) {
-        if (e.statusCode == 401 || e.statusCode == 403) {
+    String? token;
+    try {
+      token = await _storage
+          .read(key: _tokenKey)
+          .timeout(const Duration(seconds: 5));
+      final rawUser = await _storage
+          .read(key: _userKey)
+          .timeout(const Duration(seconds: 5));
+      if (token != null && token.isNotEmpty && rawUser != null) {
+        final savedUser = (jsonDecode(rawUser) as Map).cast<String, dynamic>();
+        if ((savedUser['role'] ?? '').toString().toUpperCase() == 'CUSTOMER' &&
+            (savedUser['id'] ?? '').toString().isNotEmpty) {
+          _user = savedUser;
+        } else {
           await _clearSessionOnly();
+          token = null;
         }
-      } catch (_) {}
+      }
+    } catch (_) {
+      // Keep startup responsive if secure storage is temporarily unavailable.
+    } finally {
+      _initializing = false;
+      notifyListeners();
     }
-    _initializing = false;
+    if (token != null && token.isNotEmpty && _user != null) {
+      unawaited(_resumeProfile());
+    }
+  }
+
+  Future<void> _refreshProfileAfterRestore() async {
+    try {
+      final res = await _api.get('/customer/profile');
+      final freshUser = (res['data'] as Map).cast<String, dynamic>();
+      if (freshUser['id']?.toString() != _user?['id']?.toString() ||
+          (freshUser['role'] ?? '').toString().toUpperCase() != 'CUSTOMER') {
+        await _clearSessionOnly();
+      } else {
+        if (_profilePending) return;
+        _user = freshUser;
+        await _storage.write(key: _userKey, value: jsonEncode(_user));
+      }
+      notifyListeners();
+    } on ApiException catch (e) {
+      if (e.statusCode == 401 || e.statusCode == 403) {
+        await _clearSessionOnly();
+        notifyListeners();
+      }
+      // Network failure leaves the previously authenticated cached profile available.
+    } catch (_) {
+      // A profile refresh must not prevent offline access to the saved session.
+    }
+  }
+
+  Timer? _retryProfile;
+  bool _sendingProfile = false;
+  bool _profilePending = false;
+  bool get profilePending => _profilePending;
+  String get _draftKey => 'profile_customer_' + _user!['id'].toString();
+
+  Future<void> _resumeProfile() async {
+    if (_user == null) return;
+    final key = _draftKey;
+    final saved = await _storage.read(key: key);
+    if (_user == null || key != _draftKey) return;
+    if (saved == null) {
+      await _refreshProfileAfterRestore();
+      return;
+    }
+    _user!.addAll(Map<String, dynamic>.from(jsonDecode(saved)));
+    _profilePending = true;
     notifyListeners();
+    await _sendProfile();
+  }
+
+  Future<bool> updateProfile(String fullName, String phoneNumber) async {
+    if (_user == null || _sendingProfile) return false;
+    if (fullName.trim().length < 2 ||
+        fullName.trim().length > 120 ||
+        !RegExp(r'^[0-9+\-\s]{7,20}$').hasMatch(phoneNumber.trim())) {
+      _error = 'Check your name and phone number.';
+      notifyListeners();
+      return false;
+    }
+    final key = _draftKey;
+    final changes = {
+      'full_name': fullName.trim(),
+      'phone_number': phoneNumber.trim(),
+    };
+    await _storage.write(key: key, value: jsonEncode(changes));
+    if (_user == null || key != _draftKey) return false;
+    _user!.addAll(changes);
+    _profilePending = true;
+    _error = null;
+    notifyListeners();
+    return _sendProfile();
+  }
+
+  Future<bool> _sendProfile() async {
+    if (_user == null || !_profilePending || _sendingProfile) return false;
+    _retryProfile?.cancel();
+    _sendingProfile = true;
+    final key = _draftKey;
+    try {
+      final result = await _api.put(
+        '/customer/profile',
+        body: {
+          'full_name': _user!['full_name'],
+          'phone_number': _user!['phone_number'],
+        },
+      );
+      if (_user == null || key != _draftKey) return false;
+      _user = (result['data'] as Map).cast<String, dynamic>();
+      await _storage.write(key: _userKey, value: jsonEncode(_user));
+      await _storage.delete(key: key);
+      _profilePending = false;
+      _error = null;
+      return true;
+    } on ApiException catch (e) {
+      if (_user == null || key != _draftKey) return false;
+      if (e.isConnectionError) {
+        _retryProfile = Timer(
+          const Duration(seconds: 20),
+          () => _sendProfile(),
+        );
+        return true;
+      }
+      _error = e.message;
+      return false;
+    } finally {
+      _sendingProfile = false;
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _retryProfile?.cancel();
+    super.dispose();
   }
 
   Future<bool> login(String email, String password) async {
@@ -120,31 +245,10 @@ class CustomerAuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> updateProfile(String fullName, String phoneNumber) async {
-    _busy = true;
-    _error = null;
-    notifyListeners();
-    try {
-      final res = await _api.put(
-        '/customer/profile',
-        body: {
-          'full_name': fullName.trim(),
-          'phone_number': phoneNumber.trim(),
-        },
-      );
-      _user = (res['data'] as Map).cast<String, dynamic>();
-      await _storage.write(key: _userKey, value: jsonEncode(_user));
-      return true;
-    } on ApiException catch (e) {
-      _error = e.message;
-      return false;
-    } finally {
-      _busy = false;
-      notifyListeners();
-    }
-  }
-
-  Future<bool> changePassword(String currentPassword, String newPassword) async {
+  Future<bool> changePassword(
+    String currentPassword,
+    String newPassword,
+  ) async {
     _busy = true;
     _error = null;
     notifyListeners();
@@ -166,34 +270,7 @@ class CustomerAuthProvider extends ChangeNotifier {
     }
   }
 
-  /// Updates the backend server URL. Clears session & private cache if switched to another host.
-  Future<void> updateServerUrl(
-    String url, {
-    Future<void> Function()? onServerChanged,
-  }) async {
-    final changed = await ApiConfig.saveCustomUrl(url);
-    if (changed) {
-      await _clearSessionOnly();
-      if (onServerChanged != null) await onServerChanged();
-    }
-    _error = null;
-    _isConnectionError = false;
-    notifyListeners();
-  }
-
-  Future<void> resetServerUrl({
-    Future<void> Function()? onServerChanged,
-  }) async {
-    final changed = await ApiConfig.resetToEmulatorDefault();
-    if (changed) {
-      await _clearSessionOnly();
-      if (onServerChanged != null) await onServerChanged();
-    }
-    _error = null;
-    _isConnectionError = false;
-    notifyListeners();
-  }
-
+  /// Updates connection mode (Standalone vs Remote) & URL. Clears session + local cache when switched.
   Future<void> logout() async {
     try {
       await _api.post('/customer/auth/logout');
@@ -210,6 +287,7 @@ class CustomerAuthProvider extends ChangeNotifier {
     await _storage.write(key: _tokenKey, value: token);
     await _storage.write(key: _userKey, value: jsonEncode(userMap));
     _user = userMap;
+    unawaited(_resumeProfile());
   }
 
   Future<void> _handleExpired() async {

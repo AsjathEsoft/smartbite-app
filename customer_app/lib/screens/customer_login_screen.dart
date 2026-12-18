@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/customer_auth_provider.dart';
-import '../providers/customer_data_provider.dart';
-import '../services/api_config.dart';
 import '../theme/app_theme.dart';
-import '../widgets/server_settings_dialog.dart';
 import 'customer_register_screen.dart';
 
 class CustomerLoginScreen extends StatefulWidget {
@@ -31,21 +28,6 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     final auth = context.read<CustomerAuthProvider>();
     await auth.login(_emailCtrl.text, _passCtrl.text);
-  }
-
-  Future<void> _openServerSettings() async {
-    final auth = context.read<CustomerAuthProvider>();
-    final data = context.read<CustomerDataProvider>();
-    await showServerSettingsDialog(
-      context,
-      onSaveUrl: (url) => auth.updateServerUrl(
-        url,
-        onServerChanged: data.clearAllForServerSwitch,
-      ),
-      onResetDefault: () => auth.resetServerUrl(
-        onServerChanged: data.clearAllForServerSwitch,
-      ),
-    );
   }
 
   @override
@@ -135,15 +117,6 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
                                             icon: const Icon(Icons.refresh, size: 16),
                                             label: const Text('Retry'),
                                           ),
-                                          TextButton.icon(
-                                            style: TextButton.styleFrom(
-                                              visualDensity: VisualDensity.compact,
-                                              padding: const EdgeInsets.symmetric(horizontal: 8),
-                                            ),
-                                            onPressed: _openServerSettings,
-                                            icon: const Icon(Icons.dns_outlined, size: 16),
-                                            label: const Text('Server Settings'),
-                                          ),
                                         ],
                                       ),
                                     ],
@@ -217,21 +190,6 @@ class _CustomerLoginScreenState extends State<CustomerLoginScreen> {
                       style: TextStyle(
                         color: CustomerTheme.primaryOrange,
                         fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  Center(
-                    child: TextButton.icon(
-                      onPressed: busy ? null : _openServerSettings,
-                      icon: const Icon(Icons.dns_outlined,
-                          size: 16, color: CustomerTheme.secondaryText),
-                      label: Text(
-                        'Server Connection Settings (${ApiConfig.displayHost})',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: CustomerTheme.secondaryText,
-                          fontWeight: FontWeight.w600,
-                        ),
                       ),
                     ),
                   ),

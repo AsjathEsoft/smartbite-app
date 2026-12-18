@@ -108,8 +108,11 @@ public class OrderService {
             preparedItems.add(row);
         }
 
-        if (priceChanged && !Boolean.TRUE.equals(req.confirmPriceChanges())) {
-            throw ApiException.conflict("PRICE_CHANGED", "Product prices have been updated. Please review the new total and confirm.");
+        if (priceChanged) {
+            String message = Boolean.TRUE.equals(req.confirmPriceChanges())
+                    ? "Product prices changed again. Please review the updated cart before confirming."
+                    : "Product prices have changed. Please review the updated cart and confirm the new total.";
+            throw ApiException.conflict("PRICE_CHANGED", message);
         }
 
         long totalCents = subtotalCents + deliveryFeeCents;

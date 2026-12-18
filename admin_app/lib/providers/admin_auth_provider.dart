@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
 import '../services/api_client.dart';
 import '../services/api_config.dart';
 
@@ -35,26 +38,151 @@ class AdminAuthProvider extends ChangeNotifier {
   Future<void> _clearSessionOnly() async {
     await _storage.delete(key: _tokenKey);
     await _storage.delete(key: _userKey);
+    _retryProfile?.cancel();
+    _profilePending = false;
     _user = null;
   }
 
   Future<void> restoreSession() async {
     _initializing = true;
     notifyListeners();
-    await ApiConfig.loadSavedUrl();
-    final token = await _storage.read(key: _tokenKey);
-    final rawUser = await _storage.read(key: _userKey);
-    if (token != null && token.isNotEmpty && rawUser != null) {
-      try {
-        final res = await _api.get('/admin/profile');
-        _user = (res['data'] as Map).cast<String, dynamic>();
-        await _storage.write(key: _userKey, value: jsonEncode(_user));
-      } catch (_) {
-        await _clearSessionOnly();
+    String? token;
+    try {
+      token = await _storage
+          .read(key: _tokenKey)
+          .timeout(const Duration(seconds: 5));
+      final rawUser = await _storage
+          .read(key: _userKey)
+          .timeout(const Duration(seconds: 5));
+      if (token != null && token.isNotEmpty && rawUser != null) {
+        final savedUser = (jsonDecode(rawUser) as Map).cast<String, dynamic>();
+        if ((savedUser['role'] ?? '').toString().toUpperCase() == 'ADMIN' &&
+            (savedUser['id'] ?? '').toString().isNotEmpty) {
+          _user = savedUser;
+        } else {
+          await _clearSessionOnly();
+          token = null;
+        }
       }
+    } catch (_) {
+      // Keep startup responsive if secure storage is temporarily unavailable.
+    } finally {
+      _initializing = false;
+      notifyListeners();
     }
-    _initializing = false;
+    if (token != null && token.isNotEmpty && _user != null) {
+      unawaited(_resumeProfile());
+    }
+  }
+
+  Future<void> _refreshProfileAfterRestore() async {
+    try {
+      final res = await _api.get('/admin/profile');
+      final freshUser = (res['data'] as Map).cast<String, dynamic>();
+      if (freshUser['id']?.toString() != _user?['id']?.toString() ||
+          (freshUser['role'] ?? '').toString().toUpperCase() != 'ADMIN') {
+        await _clearSessionOnly();
+      } else {
+        if (_profilePending) return;
+        _user = freshUser;
+        await _storage.write(key: _userKey, value: jsonEncode(_user));
+      }
+      notifyListeners();
+    } on ApiException catch (e) {
+      if (e.statusCode == 401 || e.statusCode == 403) {
+        await _clearSessionOnly();
+        notifyListeners();
+      }
+    } catch (_) {
+      // Keep the secure saved session available for offline cached viewing.
+    }
+  }
+
+  Timer? _retryProfile;
+  bool _sendingProfile = false;
+  bool _profilePending = false;
+  bool get profilePending => _profilePending;
+  String get _draftKey => 'profile_admin_' + _user!['id'].toString();
+
+  Future<void> _resumeProfile() async {
+    if (_user == null) return;
+    final key = _draftKey;
+    final saved = await _storage.read(key: key);
+    if (_user == null || key != _draftKey) return;
+    if (saved == null) {
+      await _refreshProfileAfterRestore();
+      return;
+    }
+    _user!.addAll(Map<String, dynamic>.from(jsonDecode(saved)));
+    _profilePending = true;
     notifyListeners();
+    await _sendProfile();
+  }
+
+  Future<bool> updateProfile(String fullName, String phoneNumber) async {
+    if (_user == null || _sendingProfile) return false;
+    if (fullName.trim().length < 2 ||
+        fullName.trim().length > 120 ||
+        !RegExp(r'^[0-9+\-\s]{7,20}$').hasMatch(phoneNumber.trim())) {
+      _error = 'Check your name and phone number.';
+      notifyListeners();
+      return false;
+    }
+    final key = _draftKey;
+    final changes = {
+      'full_name': fullName.trim(),
+      'phone_number': phoneNumber.trim(),
+    };
+    await _storage.write(key: key, value: jsonEncode(changes));
+    if (_user == null || key != _draftKey) return false;
+    _user!.addAll(changes);
+    _profilePending = true;
+    _error = null;
+    notifyListeners();
+    return _sendProfile();
+  }
+
+  Future<bool> _sendProfile() async {
+    if (_user == null || !_profilePending || _sendingProfile) return false;
+    _retryProfile?.cancel();
+    _sendingProfile = true;
+    final key = _draftKey;
+    try {
+      final result = await _api.put(
+        '/admin/profile',
+        body: {
+          'full_name': _user!['full_name'],
+          'phone_number': _user!['phone_number'],
+        },
+      );
+      if (_user == null || key != _draftKey) return false;
+      _user = (result['data'] as Map).cast<String, dynamic>();
+      await _storage.write(key: _userKey, value: jsonEncode(_user));
+      await _storage.delete(key: key);
+      _profilePending = false;
+      _error = null;
+      return true;
+    } on ApiException catch (e) {
+      if (_user == null || key != _draftKey) return false;
+      if (e.isConnectionError) {
+        _retryProfile = Timer(
+          const Duration(seconds: 20),
+          () => _sendProfile(),
+        );
+        return true;
+      }
+      _error = e.message;
+      return false;
+    } finally {
+      _sendingProfile = false;
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _retryProfile?.cancel();
+    super.dispose();
   }
 
   Future<bool> login(String email, String password) async {
@@ -73,6 +201,7 @@ class AdminAuthProvider extends ChangeNotifier {
       await _storage.write(key: _tokenKey, value: token);
       await _storage.write(key: _userKey, value: jsonEncode(userMap));
       _user = userMap;
+      unawaited(_resumeProfile());
       return true;
     } on ApiException catch (e) {
       _error = e.message;
@@ -84,28 +213,8 @@ class AdminAuthProvider extends ChangeNotifier {
     }
   }
 
-  /// Updates the backend server URL and clears any previous session if changed.
-  Future<void> updateServerUrl(String url) async {
-    final changed = await ApiConfig.saveCustomUrl(url);
-    if (changed) {
-      await _clearSessionOnly();
-    }
-    _error = null;
-    _isConnectionError = false;
-    notifyListeners();
-  }
-
-  /// Resets backend server URL to Android Emulator default and clears prior session if changed.
-  Future<void> resetServerUrl() async {
-    final changed = await ApiConfig.resetToEmulatorDefault();
-    if (changed) {
-      await _clearSessionOnly();
-    }
-    _error = null;
-    _isConnectionError = false;
-    notifyListeners();
-  }
-
+  /// Updates connection mode (Standalone vs Remote) and server URL.
+  /// Clears active session whenever mode or remote host changes to guarantee isolation.
   Future<void> logout() async {
     try {
       await _api.post('/admin/auth/logout');

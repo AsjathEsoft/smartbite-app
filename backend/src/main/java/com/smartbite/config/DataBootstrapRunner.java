@@ -34,7 +34,7 @@ public class DataBootstrapRunner implements ApplicationRunner {
     public DataBootstrapRunner(
             JdbcTemplate jdbc,
             PasswordEncoder passwordEncoder,
-            @Value("${app.seed.demo-catalog:true}") boolean seedDemoCatalog,
+            @Value("${app.seed.demo-catalog:false}") boolean seedDemoCatalog,
             @Value("${app.seed.demo-orders:false}") boolean seedDemoOrders,
             @Value("${app.admin.provision-email:}") String adminEmail,
             @Value("${app.admin.provision-password:}") String adminPassword,
@@ -97,15 +97,9 @@ public class DataBootstrapRunner implements ApplicationRunner {
         List<String> existingIds = jdbc.queryForList("SELECT id FROM users WHERE email = ?", String.class, email);
         if (!existingIds.isEmpty()) {
             String existingId = existingIds.get(0);
-            jdbc.update(
-                    "UPDATE users SET role = ?, full_name = ?, is_active = 1, password_hash = ?, updated_at = ? WHERE id = ?",
-                    role,
-                    fullName.trim(),
-                    passwordEncoder.encode(rawPassword),
-                    now,
-                    existingId
-            );
-            log.info("Provisioned SmartBite {} account for {}", role, email);
+            // Environment-based setup is first-run initialization only. Never reset an
+            // existing account's password, role, or active state during a server restart.
+            log.info("Skipped {} provisioning because {} already exists; kept account unchanged", role, email);
             return existingId;
         } else {
             String newId = UUID.randomUUID().toString();
@@ -142,7 +136,7 @@ public class DataBootstrapRunner implements ApplicationRunner {
         );
         for (String[] c : cats) {
             jdbc.update(
-                    "INSERT OR IGNORE INTO categories (id, name, description, image_ref, is_active, created_at) VALUES (?, ?, ?, ?, 1, ?)",
+                    "INSERT INTO categories (id, name, description, image_ref, is_active, created_at) VALUES (?, ?, ?, ?, 1, ?) ON CONFLICT DO NOTHING",
                     c[0], c[1], c[2], c[3], now
             );
         }
@@ -179,9 +173,9 @@ public class DataBootstrapRunner implements ApplicationRunner {
 
         for (Object[] p : items) {
             jdbc.update(
-                    "INSERT OR IGNORE INTO products (id, category_id, name, description, price_cents, image_ref, is_available, "
+                    "INSERT INTO products (id, category_id, name, description, price_cents, image_ref, is_available, "
                             + "discount_enabled, discount_percentage, created_at, updated_at) "
-                            + "VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)",
+                            + "VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
                     p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], now, now
             );
         }
@@ -196,8 +190,8 @@ public class DataBootstrapRunner implements ApplicationRunner {
         String now = Instant.now().toString();
         String addrId = "addr-demo-1";
         jdbc.update(
-                "INSERT OR IGNORE INTO addresses (id, customer_id, recipient_name, contact_number, street_address, city, delivery_instructions, is_default, created_at, updated_at) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)",
+                "INSERT INTO addresses (id, customer_id, recipient_name, contact_number, street_address, city, delivery_instructions, is_default, created_at, updated_at) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?) ON CONFLICT DO NOTHING",
                 addrId, customerId, customerName.trim(), "0770001234",
                 "120 Galle Road", "Colombo 03", "Call on arrival at main gate", now, now
         );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../providers/customer_auth_provider.dart';
 import '../providers/customer_data_provider.dart';
 import '../theme/app_theme.dart';
@@ -13,7 +14,8 @@ class HomeScreen extends StatefulWidget {
     required this.onOpenCart,
   });
 
-  final void Function({String? search, String? categoryId, bool offersOnly}) onOpenMenu;
+  final void Function({String? search, String? categoryId, bool offersOnly})
+  onOpenMenu;
   final VoidCallback onOpenCart;
 
   @override
@@ -40,20 +42,27 @@ class _HomeScreenState extends State<HomeScreen> {
         : data.addresses.first.formatted;
     final query = _searchCtrl.text.trim().toLowerCase();
 
-    final visibleProducts = data.products.where((p) {
-      final matchesCat = _selectedCatId.isEmpty || p.categoryId == _selectedCatId;
-      final matchesSearch = query.isEmpty ||
-          p.name.toLowerCase().contains(query) ||
-          p.categoryName.toLowerCase().contains(query);
-      return matchesCat && matchesSearch;
-    }).take(8).toList();
+    final visibleProducts = data.products
+        .where((p) {
+          final matchesCat =
+              _selectedCatId.isEmpty || p.categoryId == _selectedCatId;
+          final matchesSearch =
+              query.isEmpty ||
+              p.name.toLowerCase().contains(query) ||
+              p.categoryName.toLowerCase().contains(query);
+          return matchesCat && matchesSearch;
+        })
+        .take(8)
+        .toList();
 
     return Column(
       children: [
         ConnectionStatusBanner(
-          isOffline: data.isOffline,
+          isOffline: data.isOffline || !data.isNetworkAvailable,
           isRefreshing: data.isRefreshing,
           lastRefreshedAt: data.lastRefreshedAt,
+          hasPendingSync: data.hasPendingChanges,
+          isNetworkAvailable: data.isNetworkAvailable,
         ),
         Expanded(
           child: RefreshIndicator(
@@ -66,8 +75,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
                     hintText: 'Search for food and drinks...',
-                    hintStyle: const TextStyle(color: CustomerTheme.secondaryText, fontSize: 14),
-                    prefixIcon: const Icon(Icons.search_rounded, color: CustomerTheme.secondaryText),
+                    hintStyle: const TextStyle(
+                      color: CustomerTheme.secondaryText,
+                      fontSize: 14,
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      color: CustomerTheme.secondaryText,
+                    ),
                     suffixIcon: _searchCtrl.text.isEmpty
                         ? null
                         : IconButton(
@@ -77,7 +92,10 @@ class _HomeScreenState extends State<HomeScreen> {
                               setState(() {});
                             },
                           ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                   ),
                   onChanged: (_) => setState(() {}),
                   onSubmitted: (val) => widget.onOpenMenu(search: val.trim()),
@@ -114,7 +132,11 @@ class _HomeScreenState extends State<HomeScreen> {
                               fontSize: 13,
                             ),
                           ),
-                          Icon(Icons.chevron_right_rounded, color: CustomerTheme.primaryOrange, size: 18),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: CustomerTheme.primaryOrange,
+                            size: 18,
+                          ),
                         ],
                       ),
                     ),
@@ -140,10 +162,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Container(
                           padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
                           decoration: BoxDecoration(
-                            color: selected ? CustomerTheme.softPeach : Colors.white,
+                            color: selected
+                                ? CustomerTheme.softPeach
+                                : Colors.white,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color: selected ? CustomerTheme.primaryOrange : CustomerTheme.border,
+                              color: selected
+                                  ? CustomerTheme.primaryOrange
+                                  : CustomerTheme.border,
                             ),
                           ),
                           child: Row(
@@ -151,7 +177,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             children: [
                               CategoryThumbnail(
                                 categoryName: cat.name,
-                                imageUrl: auth.api.resolveImageUrl(cat.imageRef),
+                                imageUrl: auth.api.resolveImageUrl(
+                                  cat.imageRef,
+                                ),
                                 size: 32,
                                 borderRadius: 10,
                               ),
@@ -160,7 +188,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 cat.name,
                                 style: TextStyle(
                                   fontSize: 13,
-                                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                                  fontWeight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
                                   color: CustomerTheme.charcoal,
                                 ),
                               ),
@@ -171,15 +201,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     },
                   ),
                 ),
-                if (data.offerProducts.isNotEmpty && _selectedCatId.isEmpty && query.isEmpty) ...[
+                if (data.offerProducts.isNotEmpty &&
+                    _selectedCatId.isEmpty &&
+                    query.isEmpty) ...[
                   const SizedBox(height: 20),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Row(
                         children: [
-                          Icon(Icons.local_offer_rounded,
-                              color: CustomerTheme.primaryOrange, size: 19),
+                          Icon(
+                            Icons.local_offer_rounded,
+                            color: CustomerTheme.primaryOrange,
+                            size: 19,
+                          ),
                           SizedBox(width: 6),
                           Text(
                             'Special Offers',
@@ -203,8 +238,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                 fontSize: 13,
                               ),
                             ),
-                            Icon(Icons.chevron_right_rounded,
-                                color: CustomerTheme.primaryOrange, size: 18),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: CustomerTheme.primaryOrange,
+                              size: 18,
+                            ),
                           ],
                         ),
                       ),
@@ -219,11 +257,16 @@ class _HomeScreenState extends State<HomeScreen> {
                       cartQuantity: data.quantityInCart(p.id),
                       onTap: () {
                         Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => ProductDetailScreen(product: p)),
+                          MaterialPageRoute(
+                            builder: (_) => ProductDetailScreen(product: p),
+                          ),
                         );
                       },
                       onToggleFavourite: () => data.toggleFavourite(p.id),
-                      onAdd: () => data.setCartQuantity(p, data.quantityInCart(p.id) + 1),
+                      onAdd: () => data.setCartQuantity(
+                        p,
+                        data.quantityInCart(p.id) + 1,
+                      ),
                     ),
                 ],
                 const SizedBox(height: 20),
@@ -231,7 +274,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      _selectedCatId.isEmpty ? 'Popular Dishes' : 'Filtered Dishes',
+                      _selectedCatId.isEmpty
+                          ? 'Popular Dishes'
+                          : 'Filtered Dishes',
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
@@ -239,7 +284,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     InkWell(
-                      onTap: () => widget.onOpenMenu(categoryId: _selectedCatId),
+                      onTap: () =>
+                          widget.onOpenMenu(categoryId: _selectedCatId),
                       child: const Row(
                         children: [
                           Text(
@@ -250,7 +296,11 @@ class _HomeScreenState extends State<HomeScreen> {
                               fontSize: 13,
                             ),
                           ),
-                          Icon(Icons.chevron_right_rounded, color: CustomerTheme.primaryOrange, size: 18),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: CustomerTheme.primaryOrange,
+                            size: 18,
+                          ),
                         ],
                       ),
                     ),
@@ -259,13 +309,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 10),
                 if (data.isLoading && visibleProducts.isEmpty)
                   const Center(
-                    child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()),
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: CircularProgressIndicator(),
+                    ),
                   )
                 else if (visibleProducts.isEmpty)
                   const EmptyStateWidget(
                     icon: Icons.fastfood_outlined,
                     title: 'No matching dishes',
-                    subtitle: 'Try clearing the filter or pull down to refresh.',
+                    subtitle:
+                        'Try clearing the filter or pull down to refresh.',
                   )
                 else
                   for (final p in visibleProducts)
@@ -276,11 +330,16 @@ class _HomeScreenState extends State<HomeScreen> {
                       cartQuantity: data.quantityInCart(p.id),
                       onTap: () {
                         Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => ProductDetailScreen(product: p)),
+                          MaterialPageRoute(
+                            builder: (_) => ProductDetailScreen(product: p),
+                          ),
                         );
                       },
                       onToggleFavourite: () => data.toggleFavourite(p.id),
-                      onAdd: () => data.setCartQuantity(p, data.quantityInCart(p.id) + 1),
+                      onAdd: () => data.setCartQuantity(
+                        p,
+                        data.quantityInCart(p.id) + 1,
+                      ),
                     ),
               ],
             ),
@@ -341,19 +400,30 @@ class _HeroFoodBanner extends StatelessWidget {
                   const SizedBox(height: 6),
                   const Text(
                     'Good Food. Quick Delivery.\nOrder fresh Sri Lankan & fast-food favourites.',
-                    style: TextStyle(color: Colors.white, fontSize: 12, height: 1.35),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      height: 1.35,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      const Icon(Icons.location_on_outlined, color: Colors.white70, size: 13),
+                      const Icon(
+                        Icons.location_on_outlined,
+                        color: Colors.white70,
+                        size: 13,
+                      ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
                           addressSummary,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white70, fontSize: 11),
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 11,
+                          ),
                         ),
                       ),
                     ],
@@ -368,14 +438,22 @@ class _HeroFoodBanner extends StatelessWidget {
                         icon: const Icon(Icons.restaurant_rounded, size: 16),
                         label: const Text(
                           'Browse Menu',
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
                           foregroundColor: CustomerTheme.primaryOrange,
                           elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
                         ),
                       ),
                       if (cartCount > 0)
@@ -384,10 +462,18 @@ class _HeroFoodBanner extends StatelessWidget {
                           style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.white,
                             side: const BorderSide(color: Colors.white70),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
                           ),
-                          child: Text('View Cart ($cartCount)', style: const TextStyle(fontSize: 12)),
+                          child: Text(
+                            'View Cart ($cartCount)',
+                            style: const TextStyle(fontSize: 12),
+                          ),
                         ),
                     ],
                   ),

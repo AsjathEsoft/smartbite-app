@@ -5,6 +5,9 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,18 +25,28 @@ public class HealthController {
     }
 
     @GetMapping("/health")
-    public Map<String, Object> checkHealth() {
-        Integer dbCheck = jdbcTemplate.queryForObject("SELECT 1", Integer.class);
-        String dbStatus = (dbCheck != null && dbCheck == 1) ? "sqlite-connected" : "sqlite-error";
+    public ResponseEntity<Map<String, Object>> checkHealth() {
         String today = ZonedDateTime.now(COLOMBO_ZONE).format(DateTimeFormatter.ISO_LOCAL_DATE);
-
         Map<String, Object> response = new LinkedHashMap<>();
-        response.put("status", "UP");
         response.put("service", "smartbite-backend");
-        response.put("database", dbStatus);
         response.put("timezone", "Asia/Colombo");
         response.put("currency", "LKR");
         response.put("colombo_date", today);
-        return response;
+        try {
+            String version = jdbcTemplate.queryForObject("SELECT version()", String.class);
+            if (version == null || !version.toLowerCase().contains("postgresql")) {
+                response.put("status", "DOWN");
+                response.put("database", "postgresql-unavailable");
+                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(response);
+            }
+            jdbcTemplate.queryForObject("SELECT 1", Integer.class);
+            response.put("status", "UP");
+            response.put("database", "postgresql-connected");
+            return ResponseEntity.ok(response);
+        } catch (DataAccessException ex) {
+            response.put("status", "DOWN");
+            response.put("database", "postgresql-unavailable");
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(response);
+        }
     }
 }

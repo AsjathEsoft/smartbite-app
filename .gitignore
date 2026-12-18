@@ -26,3 +26,11 @@ key.properties
 .signing/
 .env
 *.env.local
+
+**/work/
+**/.env.*
+**/local.properties
+**/*.db*
+**/*.apk
+**/*.pem
+**/submission/

@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: smartbite-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeploy: false
+    envVars:
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: SUPABASE_URL
+        value: https://trwbyeddbpwyyjadroqg.supabase.co
+      - key: SUPABASE_STORAGE_BUCKET
+        value: catalog
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SMARTBITE_ADMIN_EMAIL
+        sync: false
+      - key: SMARTBITE_ADMIN_PASSWORD
+        sync: false

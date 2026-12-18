@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../models/admin_models.dart';
 import '../providers/admin_data_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/smartbite_image.dart';
 import 'product_form_screen.dart';
 
 class ProductsScreen extends StatefulWidget {
@@ -289,15 +290,10 @@ class _AdminProductThumbnail extends StatelessWidget {
       child: SizedBox(
         width: 58,
         height: 58,
-        child: imageUrl != null
-            ? Image.network(
-                imageUrl!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => fallback(),
-                loadingBuilder: (context, child, progress) =>
-                    progress == null ? child : fallback(),
-              )
-            : fallback(),
+        child: SmartBiteAdminImage(
+          imageUrl: imageUrl,
+          fallback: fallback(),
+        ),
       ),
     );
   }

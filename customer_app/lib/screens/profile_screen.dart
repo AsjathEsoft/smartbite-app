@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../providers/customer_auth_provider.dart';
 import '../theme/app_theme.dart';
 import 'addresses_screen.dart';
@@ -10,8 +11,12 @@ class ProfileScreen extends StatelessWidget {
 
   Future<void> _showEditProfileDialog(BuildContext context) async {
     final auth = context.read<CustomerAuthProvider>();
-    final nameCtrl = TextEditingController(text: (auth.user?['full_name'] ?? '').toString());
-    final phoneCtrl = TextEditingController(text: (auth.user?['phone_number'] ?? '').toString());
+    final nameCtrl = TextEditingController(
+      text: (auth.user?['full_name'] ?? '').toString(),
+    );
+    final phoneCtrl = TextEditingController(
+      text: (auth.user?['phone_number'] ?? '').toString(),
+    );
 
     await showDialog<void>(
       context: context,
@@ -20,21 +25,44 @@ class ProfileScreen extends StatelessWidget {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Full Name')),
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Full Name'),
+            ),
             const SizedBox(height: 10),
-            TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'Phone Number')),
+            TextField(
+              controller: phoneCtrl,
+              decoration: const InputDecoration(labelText: 'Phone Number'),
+            ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () async {
-              final ok = await auth.updateProfile(nameCtrl.text, phoneCtrl.text);
+              final ok = await auth.updateProfile(
+                nameCtrl.text,
+                phoneCtrl.text,
+              );
               if (!ctx.mounted) return;
               Navigator.pop(ctx);
-              if (!ok && auth.error != null) {
+              if (ok && auth.profilePending) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(auth.error!), backgroundColor: CustomerTheme.errorRed),
+                  const SnackBar(
+                    content: Text(
+                      'Saved on this phone. Changes will sync when connected.',
+                    ),
+                  ),
+                );
+              } else if (!ok && auth.error != null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(auth.error!),
+                    backgroundColor: CustomerTheme.errorRed,
+                  ),
                 );
               }
             },
@@ -65,21 +93,33 @@ class ProfileScreen extends StatelessWidget {
             const SizedBox(height: 10),
             TextField(
               controller: newCtrl,
-              decoration: const InputDecoration(labelText: 'New Password (min 8 chars)'),
+              decoration: const InputDecoration(
+                labelText: 'New Password (min 8 chars)',
+              ),
               obscureText: true,
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () async {
-              final ok = await auth.changePassword(currentCtrl.text, newCtrl.text);
+              final ok = await auth.changePassword(
+                currentCtrl.text,
+                newCtrl.text,
+              );
               if (!ctx.mounted) return;
               Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text(ok ? 'Password updated.' : (auth.error ?? 'Failed to update password')),
+                  content: Text(
+                    ok
+                        ? 'Password updated.'
+                        : (auth.error ?? 'Failed to update password'),
+                  ),
                 ),
               );
             },
@@ -108,7 +148,9 @@ class ProfileScreen extends StatelessWidget {
               (user?['full_name'] ?? 'Customer').toString(),
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
-            subtitle: Text('${user?['email'] ?? ''}\n${user?['phone_number'] ?? ''}'),
+            subtitle: Text(
+              '${user?['email'] ?? ''}\n${user?['phone_number'] ?? ''}',
+            ),
             isThreeLine: true,
             trailing: IconButton(
               icon: const Icon(Icons.edit_outlined),
@@ -121,7 +163,10 @@ class ProfileScreen extends StatelessWidget {
           child: Column(
             children: [
               ListTile(
-                leading: const Icon(Icons.favorite_outline, color: CustomerTheme.errorRed),
+                leading: const Icon(
+                  Icons.favorite_outline,
+                  color: CustomerTheme.errorRed,
+                ),
                 title: const Text('Favourite Dishes'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
@@ -132,7 +177,10 @@ class ProfileScreen extends StatelessWidget {
               ),
               const Divider(height: 1),
               ListTile(
-                leading: const Icon(Icons.location_on_outlined, color: CustomerTheme.primaryOrange),
+                leading: const Icon(
+                  Icons.location_on_outlined,
+                  color: CustomerTheme.primaryOrange,
+                ),
                 title: const Text('Saved Delivery Addresses'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
@@ -155,7 +203,10 @@ class ProfileScreen extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: () => auth.logout(),
           icon: const Icon(Icons.logout, color: CustomerTheme.errorRed),
-          label: const Text('Sign Out', style: TextStyle(color: CustomerTheme.errorRed)),
+          label: const Text(
+            'Sign Out',
+            style: TextStyle(color: CustomerTheme.errorRed),
+          ),
         ),
       ],
     );

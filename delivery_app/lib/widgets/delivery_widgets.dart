@@ -1,14 +1,25 @@
 import 'package:flutter/material.dart';
+
 import '../models/delivery_models.dart';
 import '../theme/app_theme.dart';
 
 class ConnectionStatusBanner extends StatelessWidget {
-  const ConnectionStatusBanner({super.key, required this.isOffline});
+  const ConnectionStatusBanner({
+    super.key,
+    required this.isOffline,
+    this.isNetworkAvailable = true,
+  });
 
   final bool isOffline;
+  final bool isNetworkAvailable;
 
   @override
   Widget build(BuildContext context) {
+    if (!isOffline) return const SizedBox.shrink();
+    final statusText = isNetworkAvailable
+        ? 'Delivery service is unavailable. Saved assignments are shown.'
+        : 'You’re offline. Saved assignments are shown.';
+
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -28,22 +39,24 @@ class ConnectionStatusBanner extends StatelessWidget {
             width: 8,
             height: 8,
             decoration: BoxDecoration(
-              color: isOffline ? DeliveryTheme.errorRed : DeliveryTheme.primaryGreen,
+              color: isOffline
+                  ? DeliveryTheme.errorRed
+                  : DeliveryTheme.primaryGreen,
               shape: BoxShape.circle,
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              isOffline
-                  ? 'Offline – Delivery actions require server connection'
-                  : 'Online – Connected to SmartBite Dispatch',
+              statusText,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-                color: isOffline ? DeliveryTheme.errorRed : DeliveryTheme.darkGreen,
+                color: isOffline
+                    ? DeliveryTheme.errorRed
+                    : DeliveryTheme.darkGreen,
               ),
             ),
           ),
@@ -166,7 +179,10 @@ class EmptyStateWidget extends StatelessWidget {
               Text(
                 subtitle!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: DeliveryTheme.secondaryText, fontSize: 13),
+                style: const TextStyle(
+                  color: DeliveryTheme.secondaryText,
+                  fontSize: 13,
+                ),
               ),
             ],
           ],
@@ -215,7 +231,10 @@ class DeliveryOrderCard extends StatelessWidget {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: DeliveryTheme.lightGreen,
                         borderRadius: BorderRadius.circular(12),
@@ -234,17 +253,26 @@ class DeliveryOrderCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   'Kitchen Status: ${item.orderStatus.replaceAll('_', ' ')}',
-                  style: const TextStyle(fontSize: 13, color: DeliveryTheme.charcoal),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: DeliveryTheme.charcoal,
+                  ),
                 ),
                 const SizedBox(height: 3),
                 const Text(
                   'Pickup: SmartBite Central Kitchen, Colombo',
-                  style: TextStyle(fontSize: 12.5, color: DeliveryTheme.secondaryText),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: DeliveryTheme.secondaryText,
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   'Deliver to: ${item.deliveryArea}',
-                  style: const TextStyle(fontSize: 12.5, color: DeliveryTheme.secondaryText),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: DeliveryTheme.secondaryText,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -255,7 +283,9 @@ class DeliveryOrderCard extends StatelessWidget {
                     fontSize: 14,
                   ),
                 ),
-                if (item.assignmentStatus == 'ASSIGNED' && onAccept != null && onDecline != null) ...[
+                if (item.assignmentStatus == 'ASSIGNED' &&
+                    onAccept != null &&
+                    onDecline != null) ...[
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -264,7 +294,10 @@ class DeliveryOrderCard extends StatelessWidget {
                           onPressed: onDecline,
                           child: const Text(
                             'Decline',
-                            style: TextStyle(color: DeliveryTheme.errorRed, fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                              color: DeliveryTheme.errorRed,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),
@@ -272,7 +305,10 @@ class DeliveryOrderCard extends StatelessWidget {
                       Expanded(
                         child: FilledButton(
                           onPressed: onAccept,
-                          child: const Text('Accept', style: TextStyle(fontWeight: FontWeight.w700)),
+                          child: const Text(
+                            'Accept',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
                         ),
                       ),
                     ],

@@ -1,5 +1,6 @@
 import java.io.FileInputStream
 import java.util.Properties
+import org.gradle.api.GradleException
 
 plugins {
     id("com.android.application")
@@ -9,9 +10,19 @@ plugins {
 
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
+val isReleaseBuildRequested = gradle.startParameter.taskNames.any {
+    it.contains("Release", ignoreCase = true)
+}
 val hasReleaseKeystore = keystorePropertiesFile.exists()
+
 if (hasReleaseKeystore) {
     FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+} else if (isReleaseBuildRequested) {
+    throw GradleException(
+        "Missing admin_app/android/key.properties for release signing. " +
+            "Run D:\\Colombo Esoft ass\\SmartBite_signing\\create_release_keystore.ps1 first. " +
+            "Release builds will not silently fall back to debug signing."
+    )
 }
 
 android {
@@ -35,20 +46,27 @@ android {
     signingConfigs {
         if (hasReleaseKeystore) {
             create("release") {
+                val storePath = keystoreProperties.getProperty("storeFile")
+                    ?: throw GradleException("storeFile missing in admin_app/android/key.properties")
+                val resolvedStore = file(storePath)
+                if (isReleaseBuildRequested && !resolvedStore.exists()) {
+                    throw GradleException("Release keystore file not found at: $storePath")
+                }
                 keyAlias = keystoreProperties.getProperty("keyAlias")
+                    ?: throw GradleException("keyAlias missing in admin_app/android/key.properties")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
-                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                    ?: throw GradleException("keyPassword missing in admin_app/android/key.properties")
+                storeFile = resolvedStore
                 storePassword = keystoreProperties.getProperty("storePassword")
+                    ?: throw GradleException("storePassword missing in admin_app/android/key.properties")
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = if (hasReleaseKeystore) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
             }
         }
     }

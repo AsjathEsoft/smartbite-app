@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../models/customer_models.dart';
 import '../providers/customer_auth_provider.dart';
 import '../providers/customer_data_provider.dart';
@@ -32,9 +33,11 @@ class CartScreen extends StatelessWidget {
     return Column(
       children: [
         ConnectionStatusBanner(
-          isOffline: data.isOffline,
+          isOffline: data.isOffline || !data.isNetworkAvailable,
           isRefreshing: data.isRefreshing,
           lastRefreshedAt: data.lastRefreshedAt,
+          hasPendingSync: data.hasPendingChanges,
+          isNetworkAvailable: data.isNetworkAvailable,
         ),
         if (data.cartNotices.isNotEmpty)
           Container(
@@ -52,7 +55,10 @@ class CartScreen extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Cart Updates', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const Text(
+                      'Cart Updates',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                     TextButton(
                       onPressed: data.clearCartNotices,
                       child: const Text('Dismiss'),
@@ -70,7 +76,10 @@ class CartScreen extends StatelessWidget {
             itemCount: items.length,
             itemBuilder: (context, index) {
               final item = items[index];
-              final imgUrl = context.read<CustomerAuthProvider>().api.resolveImageUrl(item.imageRef);
+              final imgUrl = context
+                  .read<CustomerAuthProvider>()
+                  .api
+                  .resolveImageUrl(item.imageRef);
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Card(
@@ -94,7 +103,10 @@ class CartScreen extends StatelessWidget {
                                 item.productName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
                               ),
                               const SizedBox(height: 3),
                               if (item.offerActive)
@@ -119,8 +131,10 @@ class CartScreen extends StatelessWidget {
                                       ),
                                     ),
                                     Container(
-                                      padding:
-                                          const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 5,
+                                        vertical: 1,
+                                      ),
                                       decoration: BoxDecoration(
                                         color: CustomerTheme.primaryOrange,
                                         borderRadius: BorderRadius.circular(5),
@@ -140,7 +154,9 @@ class CartScreen extends StatelessWidget {
                                 Text(
                                   '${LkrHelper.format(item.unitPriceCents)} each',
                                   style: const TextStyle(
-                                      color: CustomerTheme.secondaryText, fontSize: 12),
+                                    color: CustomerTheme.secondaryText,
+                                    fontSize: 12,
+                                  ),
                                 ),
                               const SizedBox(height: 4),
                               Text(
@@ -154,12 +170,22 @@ class CartScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-                        QuantitySelector(
-                          quantity: item.quantity,
-                          onDecrement: () =>
-                              data.updateCartItemQuantity(item.productId, item.quantity - 1),
-                          onIncrement: () =>
-                              data.updateCartItemQuantity(item.productId, item.quantity + 1),
+                        IgnorePointer(
+                          ignoring: data.isOffline,
+                          child: Opacity(
+                            opacity: data.isOffline ? 0.5 : 1,
+                            child: QuantitySelector(
+                              quantity: item.quantity,
+                              onDecrement: () => data.updateCartItemQuantity(
+                                item.productId,
+                                item.quantity - 1,
+                              ),
+                              onIncrement: () => data.updateCartItemQuantity(
+                                item.productId,
+                                item.quantity + 1,
+                              ),
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -173,7 +199,12 @@ class CartScreen extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Colors.white,
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 8)],
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.06),
+                blurRadius: 8,
+              ),
+            ],
           ),
           child: Column(
             children: [
@@ -218,7 +249,10 @@ class CartScreen extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Total', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  const Text(
+                    'Total',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
                   Text(
                     LkrHelper.format(total),
                     style: const TextStyle(
@@ -241,13 +275,19 @@ class CartScreen extends StatelessWidget {
                       ? null
                       : () async {
                           final placed = await Navigator.of(context).push<bool>(
-                            MaterialPageRoute(builder: (_) => const CheckoutScreen()),
+                            MaterialPageRoute(
+                              builder: (_) => const CheckoutScreen(),
+                            ),
                           );
                           if (placed == true) {
                             onOrderPlaced();
                           }
                         },
-                  child: Text(data.isOffline ? 'Reconnect to Checkout' : 'Proceed to Checkout'),
+                  child: Text(
+                    data.isOffline
+                        ? 'Reconnect to Checkout'
+                        : 'Proceed to Checkout',
+                  ),
                 ),
               ),
             ],

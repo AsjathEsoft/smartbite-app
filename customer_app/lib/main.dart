@@ -10,7 +10,6 @@ import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await ApiConfig.loadSavedUrl();
   runApp(const SmartBiteCustomerApp());
 }
 
