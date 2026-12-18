@@ -119,7 +119,9 @@ class CustomerApiClient {
         case 'POST':
           res = await _http
               .post(uri, headers: headers, body: encoded)
-              .timeout(const Duration(seconds: 15));
+              .timeout(uri.path.endsWith('/auth/login')
+                  ? const Duration(seconds: 100)
+                  : const Duration(seconds: 15));
           break;
         case 'PUT':
           res = await _http
