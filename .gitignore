@@ -34,3 +34,10 @@ key.properties
 **/*.apk
 **/*.pem
 **/submission/
+
+# Local release output and Android Studio metadata
+/submission-*/
+*.aab
+*.iml
+**/.gradle/
+**/.kotlin/
